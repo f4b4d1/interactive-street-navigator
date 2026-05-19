@@ -1,138 +1,241 @@
-# Interaktive Straßenkarten-Navigation
+# Interactive Street Navigator
 
-Ein Projekt zum Lernen von Python mit Kartendaten und Navigationsalgorithmen.
+An interactive map navigation simulator using real OpenStreetMap data. Navigate through cities with keyboard controls or watch automated pathfinding algorithms in action.
 
-## 📁 Projektstruktur
+## Features
+
+### Phase 1: Map Visualization ✅
+- Load real street maps from OpenStreetMap
+- Visualize road networks for any city
+- Automatic data caching for faster loading
+
+### Phase 2: Interactive Navigation ✅
+- **Keyboard Control**: Navigate with arrow keys (↑/←/→/↓)
+- **Smart Junction Detection**: Automatically identifies available directions
+- **Zoom Inset**: Detailed view of current intersection in corner
+- **Real-time Statistics**: Track distance traveled and junctions visited
+- **Visual Feedback**: Color-coded directions and path history
+
+### Phase 3: Planned
+- Automatic navigation with command sequences (e.g., "left, right, right")
+- Dead-end detection and automatic U-turn logic
+- Road type filtering (highways, forest roads, residential streets)
+
+## Demo
 
 ```
-map_navigation/
-├── data/               # Hier werden heruntergeladene Kartendaten gespeichert
-├── src/                # Der gesamte Python-Code
-│   ├── main.py         # ⭐ STARTPUNKT - Hier beginnt das Programm
-│   ├── config.py       # Einstellungen (Stadt, Farben, etc.)
-│   ├── map_loader.py   # Lädt Kartendaten von OpenStreetMap
-│   └── visualizer.py   # Zeigt die Karte grafisch an
-├── requirements.txt    # Liste aller benötigten Python-Pakete
-└── README.md          # Diese Datei
+┌──────────────────────────────────────────────┐
+│              Main Map View                   │
+│                                              │
+│         [Interactive Navigation]             │
+│                                              │
+│                        ┌────────────────┐    │
+│                        │  Zoom Inset    │    │
+│                        │                │    │
+│                        │  ┌─────────┐   │    │
+│                        │  │GERADEAUS│   │    │
+│                        │  └─────────┘   │    │
+│                        │       ●        │    │
+│                        │    ← / →       │    │
+│                        └────────────────┘    │
+└──────────────────────────────────────────────┘
+
+Controls: ↑=Forward  ←=Left  →=Right  ↓=Back  I=Info  Q=Quit
 ```
 
-## 🔗 Abhängigkeiten zwischen den Dateien
+## Installation
 
-```
-main.py
-  ├── importiert → config.py (um Einstellungen zu lesen)
-  ├── importiert → map_loader.py (um Karte zu laden)
-  └── importiert → visualizer.py (um Karte anzuzeigen)
+### Requirements
+- Python 3.8+
+- pip
 
-map_loader.py
-  └── importiert → config.py (um zu wissen, welche Stadt geladen werden soll)
+### Setup
 
-visualizer.py
-  └── importiert → config.py (für Farben und Anzeigeoptionen)
-```
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/YOUR_USERNAME/interactive-street-navigator.git
+   cd interactive-street-navigator
+   ```
 
-**Wichtig für Anfänger:**
-- `config.py` wird von allen anderen Dateien verwendet → zentrale Stelle für Einstellungen
-- `main.py` ist der "Dirigent" → ruft alle anderen Module auf
-- `map_loader.py` und `visualizer.py` arbeiten unabhängig → gute Trennung von Verantwortlichkeiten
+2. **Install dependencies**
+   ```bash
+   pip install -r requirements.txt
+   ```
 
-## 🚀 Installation
+3. **Run the program**
+   ```bash
+   python src/main.py
+   ```
 
-### Schritt 1: Python-Pakete installieren
-```bash
-cd map_navigation
-pip install -r requirements.txt
-```
+## Usage
 
-**Was wird installiert?**
-- `osmnx`: Lädt Straßenkarten von OpenStreetMap und erstellt Graphen
-- `networkx`: Verwaltet Graphen (Knoten = Kreuzungen, Kanten = Straßen)
-- `matplotlib`: Zeichnet die Karte als Bild
-- `geopandas`: Arbeitet mit geografischen Daten
-- `numpy`: Mathematische Berechnungen
+### Quick Start
 
-### Schritt 2: Stadt auswählen
-Öffne `src/config.py` und ändere die Stadt nach Belieben:
+1. Start the program: `python src/main.py`
+2. Choose mode:
+   - **[1]** Static map view (Phase 1)
+   - **[2]** Interactive navigation (Phase 2)
+
+### Interactive Mode Controls
+
+| Key | Action |
+|-----|--------|
+| `↑` | Drive straight |
+| `←` | Turn left |
+| `→` | Turn right |
+| `↓` | U-turn / Go back |
+| `I` | Show detailed information |
+| `Q` | Quit |
+
+### Configuration
+
+Edit `src/config.py` to customize:
+
 ```python
-CITY_NAME = "Heidelberg, Germany"  # Ändere hier die Stadt!
+# City to load
+CITY_NAME = "Solingen, Germany"
+
+# Visualization
+SHOW_ZOOM_INSET = True  # Show/hide zoom inset
+FIGURE_SIZE = (15, 15)   # Map window size
+
+# Colors
+COLOR_NODES = "#FF0000"      # Junctions
+COLOR_EDGES = "#0066CC"      # Streets
+COLOR_BACKGROUND = "#F5F5F5" # Background
+
+# Cache
+CACHE_DATA = True  # Enable/disable map caching
 ```
 
-**Empfohlene Städte zum Starten:**
-- Klein & schnell: Bamberg, Regensburg, Heidelberg (~30 Sekunden Download)
-- Mittel: Nürnberg, Dresden, Hannover (~1-2 Minuten)
-- Groß: München, Hamburg, Berlin (~5-10 Minuten)
+## Project Structure
 
-### Schritt 3: Programm starten
-```bash
-python src/main.py
+```
+interactive-street-navigator/
+├── src/
+│   ├── main.py              # Entry point
+│   ├── config.py            # Configuration settings
+│   ├── map_loader.py        # OpenStreetMap data loader
+│   ├── navigator.py         # Navigation logic
+│   ├── visualizer.py        # Static map visualization
+│   └── interactive_map.py   # Interactive map with controls
+├── data/                    # Cached map data (auto-generated)
+├── requirements.txt         # Python dependencies
+└── README.md               # This file
 ```
 
-Du wirst gefragt, welchen Modus du nutzen möchtest:
-- **Modus 1**: Statische Karte anzeigen (nur ansehen)
-- **Modus 2**: Interaktive Navigation (mit Pfeiltasten steuern) ⭐
+## How It Works
 
-#### Steuerung im interaktiven Modus:
-- **↑** (Pfeil hoch): Geradeaus fahren
-- **←** (Pfeil links): Links abbiegen
-- **→** (Pfeil rechts): Rechts abbiegen
-- **↓** (Pfeil runter): Umkehren
-- **I**: Informationen anzeigen
-- **Q**: Beenden
+### 1. Map Loading
+- Uses `osmnx` to download street data from OpenStreetMap
+- Converts data into a graph structure (nodes = junctions, edges = streets)
+- Caches data locally for faster subsequent loads
 
-#### Features im interaktiven Modus:
-- **Zoom-Inset**: Kleine gezoomte Ansicht in der Ecke zeigt Details
-  - Farbcodierte Richtungen (Grün=Geradeaus, Blau=Links, Orange=Rechts)
-  - Große, gut lesbare Beschriftungen
-  - Automatische Aktualisierung bei Bewegung
-- **Karten-Cache**: Einmal geladene Karten werden gespeichert (schnellerer Start)
+### 2. Navigation System
+- **Navigator class**: Manages current position and movement
+- **Direction calculation**: Uses GPS coordinates to compute bearing angles
+- **Junction analysis**: Identifies available routes (left/right/straight/back)
+- **Relative angles**: Classifies directions relative to current heading
 
-## 📚 Wichtige Konzepte
+### 3. Visualization
+- **Main map**: Overview of entire city
+- **Zoom inset**: Detailed view (200m radius) of current intersection
+- **Smart labeling**: Labels stay within zoom window
+- **Line clipping**: Dashed lines indicate roads extending beyond view
 
-### Was ist ein Graph?
+## Technical Details
+
+### Graph Navigation
+```python
+# Streets are modeled as a directed graph
+# Nodes: Intersections with GPS coordinates
+# Edges: Street segments with length, type, etc.
+
+graph = ox.graph_from_place("Solingen, Germany", network_type="drive")
 ```
-Kreuzung A ---[Straße 1]--- Kreuzung B
-    |                           |
-[Straße 2]               [Straße 3]
-    |                           |
-Kreuzung C ---[Straße 4]--- Kreuzung D
+
+### Direction Classification
+```python
+# Compass bearing: 0° = North, 90° = East, 180° = South, 270° = West
+# Relative angle = target_bearing - current_heading
+
+if -45° <= relative_angle <= 45°:    # Straight
+elif 45° < relative_angle <= 135°:   # Right
+elif -135° <= relative_angle < -45°: # Left
+else:                                # Back
 ```
 
-- **Knoten (Nodes)**: Kreuzungen
-- **Kanten (Edges)**: Straßen zwischen Kreuzungen
-- **Attribute**: Jede Straße hat Eigenschaften (Länge, Name, Typ)
+## Learning Objectives
 
-### OSM (OpenStreetMap) Tags
-OpenStreetMap verwendet "Tags" um Straßentypen zu markieren:
-- `highway=motorway` → Autobahn
-- `highway=primary` → Bundesstraße
-- `highway=residential` → Wohnstraße
-- `highway=track` → Feldweg/Forstweg
+This project was created to learn and practice:
+- **Python**: OOP, matplotlib, event handling
+- **Geospatial data**: Working with GPS coordinates and map APIs
+- **Graph algorithms**: Navigation, pathfinding
+- **Real-time visualization**: Interactive graphics
 
-## 🎯 Nächste Schritte
+## Roadmap
 
-**Phase 1 (abgeschlossen):**
-- [x] Projektstruktur erstellen
-- [x] Karte laden
-- [x] Karte visualisieren
+- [x] Phase 1: Map loading and visualization
+- [x] Phase 2: Interactive navigation with keyboard controls
+- [x] Zoom inset for detailed intersection view
+- [x] Smart label placement and line clipping
+- [ ] Phase 3: Automated navigation with command sequences
+- [ ] Phase 4: Dead-end detection and recovery
+- [ ] Phase 5: Road type filtering (highways, forest roads)
+- [ ] Phase 6: Pathfinding algorithms (Dijkstra, A*)
+- [ ] Future: C++ port for performance comparison
 
-**Phase 2 (abgeschlossen):** ⭐ NEU!
-- [x] Startpunkt setzen
-- [x] Manuelle Navigation hinzufügen
-- [x] Kreuzungen erkennen
-- [x] Interaktive Steuerung mit Pfeiltasten
+## Dependencies
 
-**Phase 3 (als nächstes):**
-- [ ] Automatische Navigation mit Kommandofolgen
-- [ ] Sackgassen-Erkennung und Umkehrlogik
-- [ ] Straßentyp-Filter (Forstwege, Autobahnen)
+- **osmnx**: OpenStreetMap data loader
+- **networkx**: Graph data structure
+- **matplotlib**: Visualization and interactive graphics
+- **geopandas**: Geospatial data processing
+- **numpy**: Mathematical computations
 
-## 🐛 Häufige Probleme
+## Contributing
 
-**Fehler: "No module named 'osmnx'"**
-→ Lösung: `pip install -r requirements.txt` ausführen
+This is a learning project, but suggestions and improvements are welcome!
 
-**Karte lädt sehr lange**
-→ Lösung: Kleinere Stadt in `config.py` wählen
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
+3. Commit your changes (`git commit -m 'Add amazing feature'`)
+4. Push to the branch (`git push origin feature/amazing-feature`)
+5. Open a Pull Request
 
-**Programm stürzt beim Laden ab**
-→ Lösung: Internetverbindung prüfen, OpenStreetMap-Server könnte ausgelastet sein
+## License
+
+This project is open source and available under the MIT License.
+
+## Acknowledgments
+
+- **OpenStreetMap** for providing free map data
+- **osmnx** library by Geoff Boeing
+- Built as a learning project to explore Python and navigation algorithms
+
+## Screenshots
+
+### Main Map View
+Full city overview with current position marked.
+
+### Zoom Inset Detail
+Color-coded directions with clear labels:
+- 🟢 Green = Straight
+- 🔵 Blue = Left
+- 🟠 Orange = Right
+- ⚪ Gray = Back
+
+### Statistics Display
+Real-time tracking of:
+- Distance traveled (km)
+- Junctions visited
+- Current GPS coordinates
+- Available directions
+
+## Contact
+
+Questions or feedback? Feel free to open an issue!
+
+---
+
+**Built with ❤️ to learn Python and navigation algorithms**
