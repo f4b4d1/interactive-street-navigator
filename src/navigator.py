@@ -292,6 +292,30 @@ class Navigator:
         return True
 
 
+    def remove_last_visited(self):
+        """
+        Entfernt letzten Knoten aus Historie.
+
+        NUTZEN:
+            Sackgassen-Bereinigung: Der Sackgassen-Knoten
+            soll nicht in der Route bleiben.
+
+        RÜCKGABE:
+            Der entfernte Knoten (oder None wenn Liste zu kurz)
+
+        BEISPIEL:
+            visited_nodes = [A, B, C, D]
+            remove_last_visited() → Rückgabe: D
+            visited_nodes = [A, B, C]
+        """
+        if len(self.visited_nodes) > 1:
+            removed = self.visited_nodes.pop()
+            if config.DEBUG_MODE:
+                print(f"   Entferne Knoten {removed} aus Historie")
+            return removed
+        return None
+
+
     def get_statistics(self):
         """
         Gibt Statistiken über die bisherige Fahrt zurück.

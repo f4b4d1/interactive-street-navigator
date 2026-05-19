@@ -50,6 +50,20 @@ SHOW_ZOOM_INSET = True
 
 
 # ============================================================================
+# AUTO-NAVIGATION EINSTELLUNGEN
+# ============================================================================
+
+# Verzögerung zwischen Schritten im Auto-Modus (Sekunden)
+AUTO_STEP_DELAY = 0.5
+
+# Sackgassen visuell markieren?
+MARK_DEAD_ENDS = True
+
+# Farbe für Sackgassen-Markierung
+COLOR_DEAD_END = "#FF0000"
+
+
+# ============================================================================
 # DATEN SPEICHERUNG
 # ============================================================================
 

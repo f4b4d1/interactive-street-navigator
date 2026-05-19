@@ -21,6 +21,8 @@ from map_loader import load_map
 from visualizer import show_map, save_map
 from navigator import Navigator
 from interactive_map import InteractiveMap
+from auto_navigator import AutoNavigator
+from interactive_map_auto import InteractiveMapAuto
 
 
 def main():
@@ -69,16 +71,18 @@ def main():
     print("Welchen Modus möchtest du starten?")
     print("  [1] Statische Karte anzeigen (Phase 1)")
     print("  [2] Interaktive Navigation (Phase 2)")
+    print("  [3] Auto-Navigation - Continuous (Phase 3)")
+    print("  [4] Auto-Navigation - Stepper (Phase 3 Debug)")
     print("-" * 60)
 
-    #WHILE-SCHLEIFE: Frage so lange, bis gültige Eingabe (1 oder 2)
+    # WHILE-SCHLEIFE: Frage so lange, bis gültige Eingabe
     mode = None
-    while mode not in ["1", "2"]:
-        mode = input("Deine Wahl (1 oder 2): ").strip()
+    while mode not in ["1", "2", "3", "4"]:
+        mode = input("Deine Wahl (1-4): ").strip()
 
         # Prüfe, ob Eingabe gültig ist
-        if mode not in ["1", "2"]:
-            print("FEHLER: Bitte nur '1' oder '2' eingeben!")
+        if mode not in ["1", "2", "3", "4"]:
+            print("FEHLER: Bitte nur '1', '2', '3' oder '4' eingeben!")
             print()  # Leerzeile für bessere Lesbarkeit
 
     # ========================================================================
@@ -140,6 +144,108 @@ def main():
         interactive_map = InteractiveMap(graph, navigator)
         interactive_map.run()
 
+    # ========================================================================
+    # MODUS 3 & 4: AUTO-NAVIGATION
+    # ========================================================================
+
+    elif mode == "3" or mode == "4":
+        stepper_mode = (mode == "4")
+        mode_name = "STEPPER (Schritt-fuer-Schritt)" if stepper_mode else "AUTO (kontinuierlich)"
+
+        print(f"\nSchritt 3/3: Auto-Navigation wird konfiguriert ({mode_name})...")
+        print("-" * 60)
+
+        # ========================================================================
+        # EINGABE: KOMMANDOFOLGE
+        # ========================================================================
+
+        print("\nKommandofolge eingeben:")
+        print("  Moeglich: left, right, straight")
+        print("  Beispiel: left,right,right,left")
+        print("  Die Folge wird zirkulaer wiederholt")
+        print()
+
+        command_input = input("Kommandos (mit Komma getrennt): ").strip()
+
+        if not command_input:
+            print("FEHLER: Keine Kommandos eingegeben!")
+            sys.exit(1)
+
+        commands = [cmd.strip().lower() for cmd in command_input.split(',')]
+
+        # Validierung
+        valid_commands = ['left', 'right', 'straight']
+        for cmd in commands:
+            if cmd not in valid_commands:
+                print(f"FEHLER: '{cmd}' ist kein gueltiges Kommando!")
+                print(f"Erlaubt sind: {', '.join(valid_commands)}")
+                sys.exit(1)
+
+        # ========================================================================
+        # EINGABE: MAXIMALE DISTANZ
+        # ========================================================================
+
+        print("\nMaximale Distanz:")
+        print("  Die Navigation stoppt, wenn diese Distanz erreicht ist")
+        print("  Beispiel: 5 (fuer 5 km)")
+        print()
+
+        max_km_input = input("Stopp nach (km): ").strip()
+
+        if not max_km_input:
+            print("FEHLER: Keine Distanz eingegeben!")
+            sys.exit(1)
+
+        try:
+            max_km = float(max_km_input)
+            if max_km <= 0:
+                print("FEHLER: Distanz muss groesser als 0 sein!")
+                sys.exit(1)
+        except ValueError:
+            print("FEHLER: Bitte gueltige Zahl eingeben!")
+            sys.exit(1)
+
+        # ========================================================================
+        # ZUSAMMENFASSUNG
+        # ========================================================================
+
+        print("\n" + "="*60)
+        print("KONFIGURATION")
+        print("="*60)
+        print(f"Kommandos: {', '.join(commands)} (zirkulaer)")
+        print(f"Max. Distanz: {max_km} km")
+        print(f"Modus: {mode_name}")
+        print("="*60)
+
+        # ========================================================================
+        # INITIALISIERUNG
+        # ========================================================================
+
+        print("\nInitialisiere Navigator...")
+        navigator = Navigator(graph)
+
+        # Zeige Startposition
+        start_pos = navigator.get_current_position()
+        print(f"Startposition: Knoten {start_pos['node']}")
+        print(f"   GPS: {start_pos['coords'][0]:.6f}, {start_pos['coords'][1]:.6f}")
+
+        # Zeige verfügbare Richtungen am Start
+        start_directions = navigator.get_available_directions()
+        print("\nVerfuegbare Richtungen am Start:")
+        for direction, node in start_directions.items():
+            if node:
+                print(f"   {direction.capitalize():10s}: -> Knoten {node}")
+
+        print("-" * 60)
+
+        # AutoNavigator erstellen
+        print("\nInitialisiere AutoNavigator...")
+        auto_nav = AutoNavigator(navigator, commands, max_km, stepper_mode)
+
+        # Interaktive Karte mit Auto-Navigation starten
+        interactive_map_auto = InteractiveMapAuto(graph, navigator, auto_nav)
+        interactive_map_auto.run()
+
     # HINWEIS: Der "else"-Fall kann nicht mehr auftreten,
     # da die while-Schleife oben nur gültige Eingaben durchlässt
 
@@ -151,9 +257,9 @@ def main():
     print("Programm erfolgreich beendet!")
     print("="*60)
     print("\nNAECHSTE SCHRITTE:")
-    print("   Phase 3: Automatische Navigation (Kommandofolgen)")
-    print("   Phase 4: Sackgassen-Erkennung")
     print("   Phase 5: Strassentyp-Filter (Forstwege, Autobahnen)")
+    print("   Phase 6: Pathfinding-Algorithmen (Dijkstra, A*)")
+    print("   Phase 7: C++ Port")
     print("="*60 + "\n")
 
 

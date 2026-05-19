@@ -16,10 +16,18 @@ An interactive map navigation simulator using real OpenStreetMap data. Navigate 
 - **Real-time Statistics**: Track distance traveled and junctions visited
 - **Visual Feedback**: Color-coded directions and path history
 
-### Phase 3: Planned
-- Automatic navigation with command sequences (e.g., "left, right, right")
-- Dead-end detection and automatic U-turn logic
+### Phase 3 & 4: Automatic Navigation ✅
+- **Command Sequences**: Execute circular command lists (e.g., "left, right, right")
+- **Smart Auto-Continue**: Automatically drive straight when no real junction
+- **Dead-end Detection**: Automatic recognition and history cleanup
+- **Temporary Blocking**: Prevents infinite loops at dead ends
+- **Intelligent Fallback**: Prefers "straight" when command not available
+- **Stepper Mode**: Step-by-step execution for debugging
+- **Statistics**: Comprehensive tracking of navigation performance
+
+### Phase 5: Planned
 - Road type filtering (highways, forest roads, residential streets)
+- Pathfinding algorithms (Dijkstra, A*)
 
 ## Demo
 
@@ -75,8 +83,10 @@ Controls: ↑=Forward  ←=Left  →=Right  ↓=Back  I=Info  Q=Quit
 2. Choose mode:
    - **[1]** Static map view (Phase 1)
    - **[2]** Interactive navigation (Phase 2)
+   - **[3]** Auto-navigation - Continuous (Phase 3)
+   - **[4]** Auto-navigation - Stepper (Phase 3 Debug)
 
-### Interactive Mode Controls
+### Interactive Mode Controls (Mode 2)
 
 | Key | Action |
 |-----|--------|
@@ -85,6 +95,16 @@ Controls: ↑=Forward  ←=Left  →=Right  ↓=Back  I=Info  Q=Quit
 | `→` | Turn right |
 | `↓` | U-turn / Go back |
 | `I` | Show detailed information |
+| `Q` | Quit |
+
+### Auto-Navigation Controls (Mode 3 & 4)
+
+| Key | Action |
+|-----|--------|
+| `SPACE` | Next step (Stepper mode only) |
+| `C` | Switch to Continuous mode |
+| `P` | Switch to Stepper mode / Pause |
+| `I` | Show detailed statistics |
 | `Q` | Quit |
 
 ### Configuration
@@ -179,8 +199,10 @@ This project was created to learn and practice:
 - [x] Phase 2: Interactive navigation with keyboard controls
 - [x] Zoom inset for detailed intersection view
 - [x] Smart label placement and line clipping
-- [ ] Phase 3: Automated navigation with command sequences
-- [ ] Phase 4: Dead-end detection and recovery
+- [x] Phase 3: Automated navigation with command sequences
+- [x] Phase 4: Dead-end detection and recovery with temporal blocking
+- [x] Stepper mode for step-by-step debugging
+- [x] Intelligent command fallback system
 - [ ] Phase 5: Road type filtering (highways, forest roads)
 - [ ] Phase 6: Pathfinding algorithms (Dijkstra, A*)
 - [ ] Future: C++ port for performance comparison
