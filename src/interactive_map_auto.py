@@ -62,13 +62,17 @@ class InteractiveMapAuto:
         self.timer = None
         self.auto_step_delay = config.AUTO_STEP_DELAY if hasattr(config, 'AUTO_STEP_DELAY') else 0.5
 
+        # Reset-Flag
+        self.reset_requested = False
+
         if config.DEBUG_MODE:
             print("\nInteraktive Auto-Karte initialisiert")
             print("   Steuerung:")
             print("   SPACE = Naechster Schritt (Stepper)")
             print("   C = Continuous Mode")
             print("   P = Pause / Stepper Mode")
-            print("   I = Info | Q = Beenden\n")
+            print("   I = Info | Q = Beenden")
+            print("   R = Reset (Neustart)\n")
 
 
     def draw_base_map(self):
@@ -425,9 +429,56 @@ class InteractiveMapAuto:
             self.stop_auto_timer()
             plt.close(self.fig)
 
+        # R: Reset (Neustart)
+        elif key == 'r':
+            print("\nRESET: Neustart wird vorbereitet...")
+            self.stop_auto_timer()
+            self.reset_requested = True
+            plt.close(self.fig)
+
         else:
             if config.DEBUG_MODE:
                 print(f"   INFO: Unbekannte Taste (ignoriert)")
+
+
+    def draw_final_stats_overlay(self):
+        """
+        Zeichnet finale Statistiken als Overlay auf die Karte.
+
+        WIRD AUFGERUFEN wenn Navigation abgeschlossen ist (100%).
+        """
+        stats = self.auto_navigator.get_auto_stats()
+
+        # Erstelle Statistik-Text
+        stats_text = (
+            "NAVIGATION ABGESCHLOSSEN!\n"
+            "=" * 40 + "\n"
+            f"Strecke: {stats['distance_km']:.2f} km (100%)\n"
+            "\n"
+            f"Ausgefuehrte Kommandos:  {stats['commands_executed']}\n"
+            f"Wartende Kommandos:      {stats['commands_pending']}\n"
+            f"Auto-Geradeaus Schritte: {stats['auto_straight']}\n"
+            f"Sackgassen gefunden:     {stats['dead_ends']}\n"
+            f"Ausweichbewegungen:      {stats['fallback_moves']}\n"
+            f"Gesamtschritte:          {stats['steps_total']}\n"
+            "\n"
+            "Druecke R zum Neustarten\n"
+            "Druecke Q zum Beenden"
+        )
+
+        # Zeichne Box in der Mitte der Karte
+        self.ax.text(0.5, 0.5, stats_text,
+                    transform=self.ax.transAxes,
+                    fontsize=11,
+                    verticalalignment='center',
+                    horizontalalignment='center',
+                    bbox=dict(boxstyle='round,pad=1.0',
+                            facecolor='white',
+                            edgecolor='green',
+                            linewidth=3,
+                            alpha=0.95),
+                    zorder=200,
+                    family='monospace')
 
 
     def show_final_stats(self):
@@ -437,9 +488,18 @@ class InteractiveMapAuto:
         print("="*60)
         self.auto_navigator.print_stats()
 
+        # Zeichne Statistiken auch auf der Karte
+        self.draw_final_stats_overlay()
+        self.fig.canvas.draw()
+
 
     def run(self):
-        """Startet die interaktive Auto-Karte"""
+        """
+        Startet die interaktive Auto-Karte.
+
+        RÜCKGABE:
+            bool: True wenn Reset gewünscht, False sonst
+        """
         print("\n" + "="*60)
         print("AUTO-NAVIGATION GESTARTET")
         print("="*60)
@@ -448,6 +508,7 @@ class InteractiveMapAuto:
         print("  C     : Continuous Mode (automatisch)")
         print("  P     : Pause / Stepper Mode")
         print("  I     : Informationen anzeigen")
+        print("  R     : Reset (Neustart)")
         print("  Q     : Beenden")
         print("="*60 + "\n")
 
@@ -461,6 +522,9 @@ class InteractiveMapAuto:
 
         # Zeige Fenster
         plt.show()
+
+        # Gebe zurück ob Reset gewünscht
+        return self.reset_requested
 
 
 # ============================================================================
