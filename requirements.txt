@@ -1,0 +1,11 @@
+# Kartendaten und Graphen
+osmnx>=1.9.0
+networkx>=3.0
+
+# Visualisierung
+matplotlib>=3.7.0
+geopandas>=0.14.0
+
+# Mathematik und Datenverarbeitung
+numpy>=1.24.0
+shapely>=2.0.0
