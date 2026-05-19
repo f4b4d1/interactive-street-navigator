@@ -434,9 +434,16 @@ class InteractiveMap:
 
         # Reset
         elif key == 'r':
-            print("\nRESET: Neustart wird vorbereitet...")
-            self.reset_requested = True
-            plt.close(self.fig)
+            print("\nRESET: Starte Navigator neu...")
+
+            # Neuen Navigator initialisieren (gleicher Startpunkt)
+            from navigator import Navigator
+            self.navigator = Navigator(self.graph)
+
+            # Karte neu zeichnen
+            self.update()
+
+            print("Reset abgeschlossen! Navigation neu gestartet.")
 
         # Unbekannte Taste
         else:
@@ -481,9 +488,6 @@ class InteractiveMap:
             1. Zeichne initiale Karte
             2. Zeige Fenster
             3. Warte auf Benutzer-Interaktion
-
-        RÜCKGABE:
-            bool: True wenn Reset gewünscht, False sonst
         """
 
         print("\n" + "="*60)
@@ -495,7 +499,7 @@ class InteractiveMap:
         print("  → (Pfeil rechts): Rechts abbiegen")
         print("  ↓ (Pfeil runter): Umkehren")
         print("  I               : Informationen anzeigen")
-        print("  R               : Reset (Neustart)")
+        print("  R               : Reset (Neustart im gleichen Modus)")
         print("  Q               : Beenden")
         print("="*60 + "\n")
 
@@ -505,19 +509,15 @@ class InteractiveMap:
         # Zeige Fenster (blockiert bis Fenster geschlossen wird)
         plt.show()
 
-        # Wenn kein Reset: Zeige finale Statistiken
-        if not self.reset_requested:
-            print("\n" + "="*60)
-            print("FINALE STATISTIKEN")
-            print("="*60)
-            stats = self.navigator.get_statistics()
-            print(f"Besuchte Kreuzungen: {stats['visited_nodes']}")
-            print(f"Gefahrene Strecke: {stats['total_distance_km']:.2f} km")
-            print(f"Durchschn. pro Kreuzung: {stats['total_distance_km']/max(stats['visited_nodes']-1, 1):.2f} km")
-            print("="*60 + "\n")
-
-        # Gebe zurück ob Reset gewünscht
-        return self.reset_requested
+        # Nach Schließen: Zeige finale Statistiken
+        print("\n" + "="*60)
+        print("FINALE STATISTIKEN")
+        print("="*60)
+        stats = self.navigator.get_statistics()
+        print(f"Besuchte Kreuzungen: {stats['visited_nodes']}")
+        print(f"Gefahrene Strecke: {stats['total_distance_km']:.2f} km")
+        print(f"Durchschn. pro Kreuzung: {stats['total_distance_km']/max(stats['visited_nodes']-1, 1):.2f} km")
+        print("="*60 + "\n")
 
 
 # ============================================================================

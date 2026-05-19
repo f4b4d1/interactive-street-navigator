@@ -431,10 +431,74 @@ class InteractiveMapAuto:
 
         # R: Reset (Neustart)
         elif key == 'r':
-            print("\nRESET: Neustart wird vorbereitet...")
+            print("\nRESET: Starte Auto-Navigation neu...")
             self.stop_auto_timer()
-            self.reset_requested = True
-            plt.close(self.fig)
+
+            # Frage nach neuer Konfiguration
+            print("\n" + "-"*60)
+            print("Neue Kommandofolge eingeben:")
+            print("  (Enter = gleiche Kommandos wie vorher)")
+            command_input = input("Kommandos: ").strip()
+
+            if command_input:
+                commands = [cmd.strip().lower() for cmd in command_input.split(',')]
+                valid_commands = ['left', 'right', 'straight']
+                invalid = [c for c in commands if c not in valid_commands]
+                if invalid:
+                    print(f"FEHLER: Ungueltige Kommandos: {', '.join(invalid)}")
+                    print("Reset abgebrochen.")
+                    return
+                self.auto_navigator.commands = commands
+                self.auto_navigator.command_index = 0
+                print(f"Neue Kommandos: {', '.join(commands)}")
+
+            print("\nMaximale Distanz:")
+            print("  (Enter = gleiche Distanz wie vorher)")
+            max_km_input = input("Stopp nach (km): ").strip()
+
+            if max_km_input:
+                try:
+                    max_km = float(max_km_input)
+                    if max_km <= 0:
+                        print("FEHLER: Distanz muss groesser als 0 sein!")
+                        print("Reset abgebrochen.")
+                        return
+                    self.auto_navigator.max_distance_km = max_km
+                    print(f"Neue Max. Distanz: {max_km} km")
+                except ValueError:
+                    print("FEHLER: Ungueltige Zahl!")
+                    print("Reset abgebrochen.")
+                    return
+
+            # Neuen Navigator initialisieren
+            from navigator import Navigator
+            self.navigator = Navigator(self.graph)
+
+            # AutoNavigator zurücksetzen
+            self.auto_navigator.navigator = self.navigator
+            self.auto_navigator.command_index = 0
+            self.auto_navigator.dead_end_nodes = []
+            self.auto_navigator.temp_blocked_nodes = []
+            self.auto_navigator.paused = self.auto_navigator.stepper_mode
+            self.auto_navigator.stats = {
+                'commands_executed': 0,
+                'commands_pending': 0,
+                'auto_straight_count': 0,
+                'dead_ends_found': 0,
+                'fallback_moves': 0,
+                'steps_total': 0
+            }
+
+            # Karte neu zeichnen
+            self.update()
+
+            # Timer neu starten wenn continuous mode
+            if not self.auto_navigator.stepper_mode:
+                self.start_auto_timer()
+
+            print("-"*60)
+            print("Reset abgeschlossen! Navigation neu gestartet.")
+            print("-"*60)
 
         else:
             if config.DEBUG_MODE:
@@ -452,7 +516,7 @@ class InteractiveMapAuto:
         # Erstelle Statistik-Text
         stats_text = (
             "NAVIGATION ABGESCHLOSSEN!\n"
-            "=" * 40 + "\n"
+            "==========================\n"
             f"Strecke: {stats['distance_km']:.2f} km (100%)\n"
             "\n"
             f"Ausgefuehrte Kommandos:  {stats['commands_executed']}\n"
@@ -462,8 +526,8 @@ class InteractiveMapAuto:
             f"Ausweichbewegungen:      {stats['fallback_moves']}\n"
             f"Gesamtschritte:          {stats['steps_total']}\n"
             "\n"
-            "Druecke R zum Neustarten\n"
-            "Druecke Q zum Beenden"
+            "R = Reset (neue Konfiguration)\n"
+            "Q = Beenden"
         )
 
         # Zeichne Box in der Mitte der Karte
@@ -494,12 +558,7 @@ class InteractiveMapAuto:
 
 
     def run(self):
-        """
-        Startet die interaktive Auto-Karte.
-
-        RÜCKGABE:
-            bool: True wenn Reset gewünscht, False sonst
-        """
+        """Startet die interaktive Auto-Karte"""
         print("\n" + "="*60)
         print("AUTO-NAVIGATION GESTARTET")
         print("="*60)
@@ -508,7 +567,6 @@ class InteractiveMapAuto:
         print("  C     : Continuous Mode (automatisch)")
         print("  P     : Pause / Stepper Mode")
         print("  I     : Informationen anzeigen")
-        print("  R     : Reset (Neustart)")
         print("  Q     : Beenden")
         print("="*60 + "\n")
 
@@ -522,9 +580,6 @@ class InteractiveMapAuto:
 
         # Zeige Fenster
         plt.show()
-
-        # Gebe zurück ob Reset gewünscht
-        return self.reset_requested
 
 
 # ============================================================================
