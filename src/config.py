@@ -1,65 +1,87 @@
 """
-KONFIGURATIONSDATEI
-===================
-Hier werden alle Einstellungen zentral verwaltet.
+CONFIGURATION FILE
+==================
+All settings are managed here in one place.
 
-WARUM EINE SEPARATE CONFIG-DATEI?
-- Änderungen an Einstellungen erfordern keine Code-Änderungen
-- Alle Einstellungen auf einen Blick
-- Wird von allen anderen Modulen importiert
+WHY A SEPARATE CONFIG FILE?
+- Changing a setting does not require changing code
+- All settings at a glance
+- Imported by all other modules
 """
 
-# ============================================================================
-# KARTENDATEN EINSTELLUNGEN
-# ============================================================================
+from pathlib import Path
 
-# Welche Stadt soll geladen werden?
-# Format: "Stadtname, Land"
-CITY_NAME = "Solingen, Germany"
-
-# Alternative Städte zum Testen (auskommentiert):
-# CITY_NAME = "Regensburg, Germany"      # Klein, schnell
-# CITY_NAME = "Nürnberg, Germany"        # Mittelgroß
-# CITY_NAME = "München, Germany"         # Groß, langsamer
-
-# Welche Straßentypen sollen geladen werden?
-# OpenStreetMap verwendet "network_type" um zu bestimmen, welche Straßen inkludiert werden
-NETWORK_TYPE = "drive"  # Optionen: "drive" (Autostraßen), "walk" (alle inkl. Fußwege), "bike" (Fahrradwege)
-
+# Project root folder (no matter where the program is started from)
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 # ============================================================================
-# VISUALISIERUNG EINSTELLUNGEN
+# MAP DATA SETTINGS
 # ============================================================================
 
-# Farben für die Karte (RGB als Hex-Code)
-COLOR_NODES = "#FF0000"      # Rot für Kreuzungen/Knoten
-COLOR_EDGES = "#0066CC"      # Blau für Straßen/Kanten
-COLOR_BACKGROUND = "#F5F5F5" # Hellgrau für Hintergrund
+# Which city should be loaded?
+# Format: "city name, country"
+CITY_NAME = "Bamberg, Germany"
 
-# Größe des Visualisierungsfensters (in Zoll)
-FIGURE_SIZE = (15, 15)  # (Breite, Höhe)
+# Alternative cities to try (commented out):
+# CITY_NAME = "Regensburg, Germany"      # medium-sized
+# CITY_NAME = "Nürnberg, Germany"        # large, slower
+# CITY_NAME = "München, Germany"         # very large, much slower
 
-# Sollen Kreuzungen (Knoten) angezeigt werden?
+# Which street types should be loaded?
+# OpenStreetMap uses "network_type" to decide which streets are included
+NETWORK_TYPE = "drive"  # Options: "drive" (roads for cars), "walk" (everything incl. footpaths), "bike" (cycleways)
+
+
+# ============================================================================
+# VISUALISATION SETTINGS
+# ============================================================================
+
+# Map colours (RGB as hex codes)
+COLOR_NODES = "#FF0000"      # red for junctions/nodes
+COLOR_EDGES = "#0066CC"      # blue for streets/edges
+COLOR_BACKGROUND = "#F5F5F5" # light grey for the background
+
+# Size of the visualisation window (in inches)
+FIGURE_SIZE = (15, 15)  # (width, height)
+
+# Should junctions (nodes) be shown?
 SHOW_NODES = True
 
-# Größe der Kreuzungspunkte
-NODE_SIZE = 5  # In Pixeln
+# Size of the junction dots
+NODE_SIZE = 5  # in pixels
 
-# Zoom-Inset anzeigen? (kleine gezoomte Ansicht in der Ecke)
+# Show the zoom inset? (small magnified view in the corner)
 SHOW_ZOOM_INSET = True
 
 
 # ============================================================================
-# DATEN SPEICHERUNG
+# 3D VIEW IN THE BROWSER
 # ============================================================================
 
-# Ordner für heruntergeladene Kartendaten
-# (Relativ zum Projekt-Hauptordner)
-DATA_FOLDER = "data"
+# Folder with the web interface
+WEB_FOLDER = str(PROJECT_ROOT / "web")
 
-# Sollen Kartendaten lokal gespeichert werden?
-# True = Beim nächsten Start schneller (kein erneuter Download)
-# False = Immer frische Daten von OpenStreetMap
+# Address of the local server (127.0.0.1 = reachable from this computer only)
+SERVER_HOST = "127.0.0.1"
+SERVER_PORT = 8765
+
+# Margin around the city in metres for which terrain is still loaded
+TERRAIN_MARGIN_M = 1500
+
+# Distance between the elevation points of the terrain model in metres
+TERRAIN_CELL_M = 30
+
+
+# ============================================================================
+# DATA STORAGE
+# ============================================================================
+
+# Folder for downloaded map data
+DATA_FOLDER = str(PROJECT_ROOT / "data")
+
+# Should map data be stored locally?
+# True = faster on the next start (no new download)
+# False = always fresh data from OpenStreetMap
 CACHE_DATA = True
 
 
@@ -67,8 +89,8 @@ CACHE_DATA = True
 # DEBUGGING
 # ============================================================================
 
-# Sollen ausführliche Debug-Informationen angezeigt werden?
-DEBUG_MODE = True
+# Should detailed debug information be shown?
+DEBUG_MODE = False
 
-# Sollen Statistiken über die Karte ausgegeben werden?
+# Should statistics about the map be printed?
 SHOW_STATISTICS = True

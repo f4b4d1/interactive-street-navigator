@@ -1,169 +1,198 @@
 """
-MAP LOADER MODUL
-================
-Verantwortlich für das Herunterladen und Vorbereiten von Kartendaten.
+MAP LOADER MODULE
+=================
+Loads the street network from OpenStreetMap and prepares it for navigation.
 
-HAUPTAUFGABEN:
-1. Kartendaten von OpenStreetMap (OSM) herunterladen
-2. Daten als Graph (Netzwerk) strukturieren
-3. Informationen über die Karte bereitstellen
+MAIN TASKS:
+1. Download map data from OpenStreetMap (OSM)
+2. Remove traps (streets you can never get out of again)
+3. Convert the geometry to metres, add speed limits and travel times
+4. Store the finished result (next start: fractions of a second)
+
+WHAT IS A GRAPH?
+    - Nodes: junctions and street ends
+    - Edges: the streets between them
+
+    networkx.MultiDiGraph means:
+    - Multi: several streets between the same two junctions are possible
+    - Di (directed): streets have a direction (important for one-way streets)
 """
 
-import osmnx as ox
+import hashlib
+import pickle
+import random
+import re
+from pathlib import Path
+
+import networkx as nx
+
 import config
+from geo import Projection, line_length
+
+# Increase this when the content of the stored files changes
+CACHE_VERSION = 1
+
+# Typical speed in km/h when OSM does not know a speed limit
+DEFAULT_SPEED = {
+    "motorway": 120, "motorway_link": 60, "trunk": 100, "trunk_link": 50,
+    "primary": 50, "primary_link": 50, "secondary": 50, "secondary_link": 50,
+    "tertiary": 50, "tertiary_link": 50, "unclassified": 50,
+    "residential": 30, "living_street": 7, "busway": 30,
+}
+
+
+def cache_path(city_name, kind, suffix):
+    """File name in the data folder, unique per city and network type."""
+    key = f"{city_name}|{config.NETWORK_TYPE}|{CACHE_VERSION}"
+    slug = re.sub(r"[^a-z0-9]+", "-", city_name.lower()).strip("-")[:40]
+    digest = hashlib.sha1(key.encode()).hexdigest()[:8]
+    return Path(config.DATA_FOLDER) / f"{slug}-{digest}-{kind}{suffix}"
+
+
+def setup_osmnx():
+    """Imports osmnx only when needed - the import alone takes seconds."""
+    import osmnx as ox
+    ox.settings.use_cache = config.CACHE_DATA
+    ox.settings.cache_folder = config.DATA_FOLDER
+    return ox
 
 
 def load_map(city_name=None):
     """
-    Lädt eine Straßenkarte von OpenStreetMap.
+    Loads a street map.
 
-    PARAMETER:
-        city_name (str): Name der Stadt (z.B. "Heidelberg, Germany")
-                        Falls None, wird config.CITY_NAME verwendet
-
-    RÜCKGABE:
-        graph (networkx.MultiDiGraph): Die Straßenkarte als Graph
-
-    WAS IST EIN GRAPH?
-        Ein Graph besteht aus:
-        - Knoten (Nodes): Punkte auf der Karte (Kreuzungen, Straßenenden)
-        - Kanten (Edges): Verbindungen zwischen Knoten (Straßen)
-
-        Beispiel:
-            Kreuzung_A --[Hauptstraße]--> Kreuzung_B
-
-        networkx.MultiDiGraph bedeutet:
-        - Multi: Mehrere Straßen zwischen zwei Kreuzungen möglich
-        - Di (directed): Straßen haben eine Richtung (wichtig für Einbahnstraßen)
-        - Graph: Netzwerk-Struktur
+    RETURNS:
+        networkx.MultiDiGraph, or None if loading fails
     """
-
-    # Falls keine Stadt angegeben, nutze die aus der Config
-    if city_name is None:
-        city_name = config.CITY_NAME
-
-    if config.DEBUG_MODE:
-        print(f" Lade Karte für: {city_name}")
-
+    city_name = city_name or config.CITY_NAME
     try:
-        # osmnx Einstellungen
-        # use_cache: Soll die Karte lokal gespeichert werden?
-        ox.settings.use_cache = config.CACHE_DATA
-        ox.settings.cache_folder = config.DATA_FOLDER
-
-        # Prüfe, ob Cache existiert
-        import os
-        cache_exists = os.path.exists(config.DATA_FOLDER) and len(os.listdir(config.DATA_FOLDER)) > 0
-
-        if config.DEBUG_MODE:
-            if cache_exists and config.CACHE_DATA:
-                print(f" Pruefe lokalen Cache ({config.DATA_FOLDER})...")
-            else:
-                print(f" Verbinde zu OpenStreetMap...")
-
-        # Karte herunterladen
-        # graph_from_place: Lädt alle Straßen einer Stadt
-        # network_type: "drive" = nur Autostraßen
-        # simplify: True = Vereinfacht den Graph (entfernt unnötige Zwischenpunkte)
-        graph = ox.graph_from_place(
-            city_name,
-            network_type=config.NETWORK_TYPE,
-            simplify=True
-        )
-
-        if config.DEBUG_MODE:
-            if cache_exists and config.CACHE_DATA:
-                print("OK: Karte aus Cache geladen!")
-            else:
-                print("OK: Karte von OpenStreetMap heruntergeladen!")
-                if config.CACHE_DATA:
-                    print(f"    Karte wurde in '{config.DATA_FOLDER}' gespeichert")
-
-        # Zeige Statistiken, wenn aktiviert
-        if config.SHOW_STATISTICS:
-            print_map_statistics(graph)
-
-        return graph
-
-    except Exception as e:
-        print(f"FEHLER: FEHLER beim Laden der Karte: {e}")
-        print("TIPP: Tipps:")
+        graph = load_graph(city_name)
+    except Exception as error:
+        print(f"FEHLER beim Laden der Karte: {error}")
         print("   - Internetverbindung prüfen")
-        print("   - Stadtnamen in config.py überprüfen")
-        print("   - OpenStreetMap-Server könnte überlastet sein")
+        print("   - Stadtnamen in config.py prüfen (Format: 'Stadt, Land')")
+        print("   - Der OpenStreetMap-Server könnte überlastet sein")
         return None
+
+    if config.SHOW_STATISTICS:
+        print_map_statistics(graph)
+    return graph
+
+
+def load_graph(city_name):
+    """Like load_map(), but errors are raised instead of printed."""
+    cached = cache_path(city_name, "graph", ".pickle")
+    if config.CACHE_DATA and cached.exists():
+        with cached.open("rb") as file:
+            return pickle.load(file)
+
+    ox = setup_osmnx()
+    raw = ox.graph_from_place(city_name, network_type=config.NETWORK_TYPE, simplify=True)
+    graph = prepare_graph(raw)
+    graph.graph["city"] = city_name
+
+    if config.CACHE_DATA:
+        cached.parent.mkdir(parents=True, exist_ok=True)
+        with cached.open("wb") as file:
+            pickle.dump(graph, file)
+    return graph
+
+
+def prepare_graph(raw):
+    """
+    Turns the raw OSM graph into a graph you can drive on.
+
+    NEW ATTRIBUTES:
+        Nodes:  px, py            position in metres
+        Edges:  coords            course of the street as [(x, y), ...] in metres
+                length            length in metres
+                speed             speed limit in km/h
+                time              travel time in seconds
+                street, road      name and street type (always a single text)
+                reverse           key of the opposite direction or None
+    """
+    # Only the largest part in which every junction can be reached from every other.
+    # Otherwise you end up in one-way streets that simply stop at the edge of the map.
+    biggest = max(nx.strongly_connected_components(raw), key=len)
+    graph = raw.subgraph(biggest).copy()
+
+    lats = [d["y"] for _, d in graph.nodes(data=True)]
+    lons = [d["x"] for _, d in graph.nodes(data=True)]
+    projection = Projection((min(lats) + max(lats)) / 2, (min(lons) + max(lons)) / 2)
+    graph.graph["projection"] = projection
+
+    for _, data in graph.nodes(data=True):
+        data["px"], data["py"] = projection.to_xy(data["x"], data["y"])
+
+    for u, v, data in graph.edges(data=True):
+        if "geometry" in data:
+            coords = [projection.to_xy(lon, lat) for lon, lat in data["geometry"].coords]
+        else:
+            coords = [(graph.nodes[n]["px"], graph.nodes[n]["py"]) for n in (u, v)]
+
+        data["coords"] = coords
+        data["length"] = max(line_length(coords), 0.1)
+        data["road"] = _first(data.get("highway")) or "unclassified"
+        data["street"] = _first(data.get("name")) or ""
+        data["speed"] = _parse_speed(data.get("maxspeed"), data["road"])
+        data["time"] = data["length"] / (data["speed"] / 3.6)
+
+    for u, v, key, data in graph.edges(keys=True, data=True):
+        data["reverse"] = _find_reverse(graph, u, v, key, data)
+    return graph
+
+
+def _first(value):
+    """OSM sometimes returns lists (e.g. two street names) - take the first one."""
+    return value[0] if isinstance(value, list) else value
+
+
+def _parse_speed(maxspeed, road):
+    """Speed limit in km/h. Understands '50', 'DE:urban', 'walk', '30 mph' and lists."""
+    values = maxspeed if isinstance(maxspeed, list) else [maxspeed]
+    speeds = []
+    for value in values:
+        text = str(value or "")
+        number = re.match(r"\d+", text)
+        if number:
+            speeds.append(int(number.group()) * (1.609 if "mph" in text else 1))
+        elif text == "walk":
+            speeds.append(7)
+        elif text.endswith(":urban"):
+            speeds.append(50)
+    valid = [speed for speed in speeds if speed > 0]
+    return round(min(valid)) if valid else DEFAULT_SPEED.get(road, 50)
+
+
+def _find_reverse(graph, u, v, key, data):
+    """Finds the same street in the opposite direction (None for one-way streets)."""
+    x, y = data["coords"][len(data["coords"]) // 2]
+    for other_key, other in (graph.get_edge_data(v, u) or {}).items():
+        if u == v and other_key == key:
+            continue
+        if len(other["coords"]) != len(data["coords"]):
+            continue
+        ox_, oy = other["coords"][len(data["coords"]) - 1 - len(data["coords"]) // 2]
+        if abs(x - ox_) < 0.5 and abs(y - oy) < 0.5:
+            return (v, u, other_key)
+    return None
 
 
 def print_map_statistics(graph):
-    """
-    Gibt Statistiken über die geladene Karte aus.
+    """Prints statistics about the loaded map."""
+    lengths = [data["length"] for *_, data in graph.edges(data=True)]
+    total = sum(lengths)
 
-    PARAMETER:
-        graph: Der Straßen-Graph
-
-    HILFT BEIM VERSTEHEN:
-        - Wie groß ist die Karte?
-        - Wie viele Straßen/Kreuzungen gibt es?
-    """
-
-    # Anzahl der Knoten (Kreuzungen)
-    num_nodes = len(graph.nodes())
-
-    # Anzahl der Kanten (Straßen)
-    num_edges = len(graph.edges())
-
-    # Berechne Gesamtlänge aller Straßen
-    total_length = 0
-    for u, v, data in graph.edges(data=True):
-        # Jede Kante hat ein 'length' Attribut in Metern
-        if 'length' in data:
-            total_length += data['length']
-
-    # Konvertiere in Kilometer
-    total_length_km = total_length / 1000
-
-    print("\n" + "="*50)
+    print("\n" + "=" * 50)
     print("KARTEN-STATISTIKEN")
-    print("="*50)
-    print(f"- Kreuzungen (Knoten):     {num_nodes:,}")
-    print(f"- Straßenabschnitte:       {num_edges:,}")
-    print(f"- Gesamtlänge:             {total_length_km:.2f} km")
-    print(f"- Durchschn. Straßenlänge: {(total_length/num_edges):.0f} m")
-    print("="*50 + "\n")
+    print("=" * 50)
+    print(f"- Kreuzungen (Knoten):     {graph.number_of_nodes():,}")
+    print(f"- Fahrspuren (Kanten):     {graph.number_of_edges():,}")
+    print(f"- Gesamtlänge:             {total / 1000:.2f} km")
+    print(f"- Durchschn. Straßenlänge: {total / len(lengths):.0f} m")
+    print("=" * 50 + "\n")
 
 
 def get_random_start_node(graph):
-    """
-    Gibt einen zufälligen Startpunkt auf der Karte zurück.
-
-    PARAMETER:
-        graph: Der Straßen-Graph
-
-    RÜCKGABE:
-        node_id: Die ID eines zufälligen Knotens
-
-    WIRD SPÄTER GENUTZT für:
-        - Startpunkt der Navigation
-        - Test-Szenarien
-    """
-    import random
-    nodes = list(graph.nodes())
-    return random.choice(nodes)
-
-
-# ============================================================================
-# TEST-CODE: Wird nur ausgeführt, wenn diese Datei direkt gestartet wird
-# ============================================================================
-
-if __name__ == "__main__":
-    print(" TEST: map_loader.py wird direkt ausgeführt\n")
-
-    # Lade eine Test-Karte
-    test_graph = load_map()
-
-    if test_graph is not None:
-        print("OK: Test erfolgreich!")
-
-        # Zeige einen zufälligen Startknoten
-        start = get_random_start_node(test_graph)
-        print(f" Beispiel-Startpunkt: {start}")
+    """Random starting point on the map."""
+    return random.choice(list(graph.nodes()))

@@ -35,10 +35,12 @@ ENV/
 .DS_Store
 
 # Project specific
-data/              # OpenStreetMap cache
-*.png              # Gespeicherte Kartenbilder
-*.jpg
-*.jpeg
+# (Comments in .gitignore must be on a line of their own, otherwise they become
+#  part of the pattern and the rule does not work!)
+data/
+/*.png
+/*.jpg
+/*.jpeg
 
 # Logs
 *.log

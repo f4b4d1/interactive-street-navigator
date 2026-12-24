@@ -1,241 +1,98 @@
 # Interactive Street Navigator
 
-An interactive map navigation simulator using real OpenStreetMap data. Navigate through cities with keyboard controls or watch automated pathfinding algorithms in action.
+Drive through real cities in 3D. Streets, buildings, forests and terrain come from OpenStreetMap and
+free elevation data. Python calculates navigation and routes, the browser draws the city.
 
-## Features
+![Route through Bamberg in the evening](docs/route.jpg)
 
-### Phase 1: Map Visualization ✅
-- Load real street maps from OpenStreetMap
-- Visualize road networks for any city
-- Automatic data caching for faster loading
+## Getting started
 
-### Phase 2: Interactive Navigation ✅
-- **Keyboard Control**: Navigate with arrow keys (↑/←/→/↓)
-- **Smart Junction Detection**: Automatically identifies available directions
-- **Zoom Inset**: Detailed view of current intersection in corner
-- **Real-time Statistics**: Track distance traveled and junctions visited
-- **Visual Feedback**: Color-coded directions and path history
-
-### Phase 3: Planned
-- Automatic navigation with command sequences (e.g., "left, right, right")
-- Dead-end detection and automatic U-turn logic
-- Road type filtering (highways, forest roads, residential streets)
-
-## Demo
-
-```
-┌──────────────────────────────────────────────┐
-│              Main Map View                   │
-│                                              │
-│         [Interactive Navigation]             │
-│                                              │
-│                        ┌────────────────┐    │
-│                        │  Zoom Inset    │    │
-│                        │                │    │
-│                        │  ┌─────────┐   │    │
-│                        │  │GERADEAUS│   │    │
-│                        │  └─────────┘   │    │
-│                        │       ●        │    │
-│                        │    ← / →       │    │
-│                        └────────────────┘    │
-└──────────────────────────────────────────────┘
-
-Controls: ↑=Forward  ←=Left  →=Right  ↓=Back  I=Info  Q=Quit
+```bash
+pip install -r requirements.txt
+python src/main.py
 ```
 
-## Installation
+The browser opens by itself. On the first start the city data is downloaded (Bamberg: one to two
+minutes), after that it comes from the `data/` folder.
 
-### Requirements
-- Python 3.8+
-- pip
-
-### Setup
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/YOUR_USERNAME/interactive-street-navigator.git
-   cd interactive-street-navigator
-   ```
-
-2. **Install dependencies**
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-3. **Run the program**
-   ```bash
-   python src/main.py
-   ```
-
-## Usage
-
-### Quick Start
-
-1. Start the program: `python src/main.py`
-2. Choose mode:
-   - **[1]** Static map view (Phase 1)
-   - **[2]** Interactive navigation (Phase 2)
-
-### Interactive Mode Controls
-
-| Key | Action |
-|-----|--------|
-| `↑` | Drive straight |
-| `←` | Turn left |
-| `→` | Turn right |
-| `↓` | U-turn / Go back |
-| `I` | Show detailed information |
-| `Q` | Quit |
-
-### Configuration
-
-Edit `src/config.py` to customize:
-
-```python
-# City to load
-CITY_NAME = "Solingen, Germany"
-
-# Visualization
-SHOW_ZOOM_INSET = True  # Show/hide zoom inset
-FIGURE_SIZE = (15, 15)   # Map window size
-
-# Colors
-COLOR_NODES = "#FF0000"      # Junctions
-COLOR_EDGES = "#0066CC"      # Streets
-COLOR_BACKGROUND = "#F5F5F5" # Background
-
-# Cache
-CACHE_DATA = True  # Enable/disable map caching
+```bash
+python src/main.py --city "Regensburg, Germany"   # another city
+python src/main.py --classic                      # original 2D window
 ```
 
-## Project Structure
+You need Python 3.10+ and a browser with WebGL2. The interface is in German.
+
+## What you can do
+
+| | |
+|---|---|
+| **Drive yourself** | The yellow direction sign shows the next junction with real street names. Left and right pick the exit. |
+| **Route** (Route) | Type in a destination or click on it. Fast, short or flat, with elevation profile, turn-by-turn directions and automatic driving. |
+| **Race** (Duell) | Dijkstra, A*, bidirectional search and greedy look for the same route at the same time. |
+| **Reachability** (Reichweite) | Which streets can you reach in 1 to 30 minutes? |
+| **Commands** (Ansage) | "links, rechts, 2x geradeaus" (left, right, 2x straight): the car follows your commands and turns around in dead ends. |
+| **Explore** (Entdecken) | The car explores unknown streets. Your progress is saved. |
+
+![Four algorithms compared](docs/duell.jpg)
+![Reachable within eight minutes](docs/reichweite.jpg)
+
+### Keys
+
+| Key | Effect |
+|---|---|
+| `↑` `↓` or `W` `S` | Accelerate, brake (at a standstill: turn around) |
+| `←` `→` or `A` `D` | Choose an exit |
+| `Shift` | Turbo |
+| `C` / `M` | Switch camera / map |
+| `T` | Advance the time of day |
+| `E` | The car explores on its own |
+| `H` | Hide the displays (for screenshots) |
+
+On the map: drag to move, right mouse button to rotate, mouse wheel to zoom.
+
+## Structure
 
 ```
-interactive-street-navigator/
-├── src/
-│   ├── main.py              # Entry point
-│   ├── config.py            # Configuration settings
-│   ├── map_loader.py        # OpenStreetMap data loader
-│   ├── navigator.py         # Navigation logic
-│   ├── visualizer.py        # Static map visualization
-│   └── interactive_map.py   # Interactive map with controls
-├── data/                    # Cached map data (auto-generated)
-├── requirements.txt         # Python dependencies
-└── README.md               # This file
+src/
+  main.py            entry point and command line
+  config.py          settings (city, colours, port)
+  map_loader.py      load the street network and make it drivable
+  navigator.py       junctions, exits, heading
+  commands.py        command sequences and dead ends
+  pathfinding.py     Dijkstra, A*, bidirectional, greedy, reachability
+  directions.py      turn-by-turn directions
+  city.py            terrain, buildings, forest and water
+  server.py          connection to the browser
+  geo.py             geometry helpers
+  visualizer.py, interactive_map.py   2D view (--classic)
+web/                 3D view in plain WebGL2, no libraries
+tests/               python -m unittest discover tests
 ```
 
-## How It Works
+## How the algorithms differ
 
-### 1. Map Loading
-- Uses `osmnx` to download street data from OpenStreetMap
-- Converts data into a graph structure (nodes = junctions, edges = streets)
-- Caches data locally for faster subsequent loads
+All four always examine the junction with the smallest priority next:
 
-### 2. Navigation System
-- **Navigator class**: Manages current position and movement
-- **Direction calculation**: Uses GPS coordinates to compute bearing angles
-- **Junction analysis**: Identifies available routes (left/right/straight/back)
-- **Relative angles**: Classifies directions relative to current heading
+| Algorithm | Priority | Best route guaranteed? |
+|---|---|---|
+| Dijkstra | cost so far | yes |
+| A* | cost so far + straight-line distance to the goal | yes |
+| Bidirectional | Dijkstra from both sides | yes |
+| Greedy | straight-line distance only | no |
 
-### 3. Visualization
-- **Main map**: Overview of entire city
-- **Zoom inset**: Detailed view (200m radius) of current intersection
-- **Smart labeling**: Labels stay within zoom window
-- **Line clipping**: Dashed lines indicate roads extending beyond view
-
-## Technical Details
-
-### Graph Navigation
-```python
-# Streets are modeled as a directed graph
-# Nodes: Intersections with GPS coordinates
-# Edges: Street segments with length, type, etc.
-
-graph = ox.graph_from_place("Solingen, Germany", network_type="drive")
-```
-
-### Direction Classification
-```python
-# Compass bearing: 0° = North, 90° = East, 180° = South, 270° = West
-# Relative angle = target_bearing - current_heading
-
-if -45° <= relative_angle <= 45°:    # Straight
-elif 45° < relative_angle <= 135°:   # Right
-elif -135° <= relative_angle < -45°: # Left
-else:                                # Back
-```
-
-## Learning Objectives
-
-This project was created to learn and practice:
-- **Python**: OOP, matplotlib, event handling
-- **Geospatial data**: Working with GPS coordinates and map APIs
-- **Graph algorithms**: Navigation, pathfinding
-- **Real-time visualization**: Interactive graphics
+The tests compare the three exact methods with `networkx` on random street networks.
 
 ## Roadmap
 
-- [x] Phase 1: Map loading and visualization
-- [x] Phase 2: Interactive navigation with keyboard controls
-- [x] Zoom inset for detailed intersection view
-- [x] Smart label placement and line clipping
-- [ ] Phase 3: Automated navigation with command sequences
-- [ ] Phase 4: Dead-end detection and recovery
-- [ ] Phase 5: Road type filtering (highways, forest roads)
-- [ ] Phase 6: Pathfinding algorithms (Dijkstra, A*)
-- [ ] Future: C++ port for performance comparison
+- [x] Phase 1: Load and show the map
+- [x] Phase 2: Keyboard navigation
+- [x] Phase 3: Command sequences
+- [x] Phase 4: Detect dead ends and turn around
+- [ ] Phase 5: Filter street types (avoid motorways, forest tracks)
+- [x] Phase 6: Pathfinding with Dijkstra, A* and others
 
-## Dependencies
+## Data and licence
 
-- **osmnx**: OpenStreetMap data loader
-- **networkx**: Graph data structure
-- **matplotlib**: Visualization and interactive graphics
-- **geopandas**: Geospatial data processing
-- **numpy**: Mathematical computations
-
-## Contributing
-
-This is a learning project, but suggestions and improvements are welcome!
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## License
-
-This project is open source and available under the MIT License.
-
-## Acknowledgments
-
-- **OpenStreetMap** for providing free map data
-- **osmnx** library by Geoff Boeing
-- Built as a learning project to explore Python and navigation algorithms
-
-## Screenshots
-
-### Main Map View
-Full city overview with current position marked.
-
-### Zoom Inset Detail
-Color-coded directions with clear labels:
-- 🟢 Green = Straight
-- 🔵 Blue = Left
-- 🟠 Orange = Right
-- ⚪ Gray = Back
-
-### Statistics Display
-Real-time tracking of:
-- Distance traveled (km)
-- Junctions visited
-- Current GPS coordinates
-- Available directions
-
-## Contact
-
-Questions or feedback? Feel free to open an issue!
-
----
-
-**Built with ❤️ to learn Python and navigation algorithms**
+Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright).
+Elevation data: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/).
+The code is released under the MIT licence.

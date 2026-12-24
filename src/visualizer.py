@@ -1,12 +1,13 @@
 """
-VISUALIZER MODUL
-================
-Verantwortlich für die grafische Darstellung der Karte.
+VISUALIZER MODULE
+=================
+Responsible for drawing the map.
 
-HAUPTAUFGABEN:
-1. Straßenkarte zeichnen
-2. Später: Routen hervorheben
-3. Später: Animationen für Live-Replay
+MAIN TASKS:
+1. Draw the street map
+2. Save the map as an image
+
+Routes and animations are shown by the 3D view in the browser (server.py and web/).
 """
 
 import matplotlib.pyplot as plt
@@ -16,20 +17,20 @@ import config
 
 def show_map(graph, title=None):
     """
-    Zeigt die Straßenkarte in einem Fenster an.
+    Shows the street map in a window.
 
-    PARAMETER:
-        graph (networkx.MultiDiGraph): Die Straßenkarte
-        title (str): Titel des Fensters (optional)
+    PARAMETERS:
+        graph (networkx.MultiDiGraph): The street map
+        title (str): Title of the window (optional)
 
-    WIE FUNKTIONIERT DAS?
-        1. matplotlib erstellt eine "Figure" (das Fenster)
-        2. osmnx zeichnet den Graph auf die Figure
-        3. Das Fenster wird angezeigt
+    HOW DOES IT WORK?
+        1. matplotlib creates a "figure" (the window)
+        2. osmnx draws the graph onto the figure
+        3. The window is shown
 
-    KOORDINATENSYSTEM:
-        - OSM nutzt GPS-Koordinaten (Längen-/Breitengrad)
-        - matplotlib zeichnet diese als X/Y-Punkte
+    COORDINATE SYSTEM:
+        - OSM uses GPS coordinates (longitude/latitude)
+        - matplotlib draws them as X/Y points
     """
 
     if graph is None:
@@ -39,34 +40,34 @@ def show_map(graph, title=None):
     if config.DEBUG_MODE:
         print(" Visualisiere Karte...")
 
-    # Titel setzen
+    # Set the title
     if title is None:
         title = f"Straßenkarte: {config.CITY_NAME}"
 
-    # Figure und Axes erstellen
-    # Figure = Das gesamte Fenster
-    # Axes = Der Zeichenbereich innerhalb des Fensters
+    # Create figure and axes
+    # Figure = the whole window
+    # Axes = the drawing area inside the window
     fig, ax = plt.subplots(figsize=config.FIGURE_SIZE)
 
-    # Karte zeichnen mit osmnx
-    # plot_graph: Spezialisierte Funktion zum Zeichnen von Straßen-Graphen
+    # Draw the map with osmnx
+    # plot_graph: specialised function for drawing street graphs
     ox.plot_graph(
         graph,
-        ax=ax,                                # Wo soll gezeichnet werden?
-        node_color=config.COLOR_NODES,        # Farbe der Kreuzungen
-        node_size=config.NODE_SIZE,           # Größe der Kreuzungspunkte
-        edge_color=config.COLOR_EDGES,        # Farbe der Straßen
-        edge_linewidth=0.5,                   # Dicke der Straßenlinien
-        bgcolor=config.COLOR_BACKGROUND,      # Hintergrundfarbe
-        show=False,                           # Noch nicht anzeigen (erst konfigurieren)
-        close=False                           # Fenster nicht automatisch schließen
+        ax=ax,                                # where to draw
+        node_color=config.COLOR_NODES,        # colour of the junctions
+        node_size=config.NODE_SIZE,           # size of the junction dots
+        edge_color=config.COLOR_EDGES,        # colour of the streets
+        edge_linewidth=0.5,                   # thickness of the street lines
+        bgcolor=config.COLOR_BACKGROUND,      # background colour
+        show=False,                           # do not show yet (configure first)
+        close=False                           # do not close the window automatically
     )
 
-    # Titel hinzufügen
+    # Add the title
     ax.set_title(title, fontsize=16, fontweight='bold')
 
-    # Legende vorbereiten (für später)
-    # Zeigt an, was die Farben bedeuten
+    # Prepare the legend (for later)
+    # Shows what the colours mean
     from matplotlib.lines import Line2D
     legend_elements = [
         Line2D([0], [0], color=config.COLOR_EDGES, linewidth=2, label='Straßen'),
@@ -79,23 +80,23 @@ def show_map(graph, title=None):
         print("OK: Karte wird angezeigt!")
         print("TIPP: Schließe das Fenster, um fortzufahren")
 
-    # Fenster anzeigen
-    # plt.show() blockiert das Programm, bis das Fenster geschlossen wird
-    plt.tight_layout()  # Optimiert die Darstellung
+    # Show the window
+    # plt.show() blocks the program until the window is closed
+    plt.tight_layout()  # optimises the layout
     plt.show()
 
 
 def save_map(graph, filename="karte.png"):
     """
-    Speichert die Karte als Bilddatei.
+    Saves the map as an image file.
 
-    PARAMETER:
-        graph: Die Straßenkarte
-        filename (str): Name der zu speichernden Datei
+    PARAMETERS:
+        graph: The street map
+        filename (str): Name of the file to save
 
-    NUTZEN:
-        - Karten als Bild exportieren
-        - Für Präsentationen oder Dokumentation
+    USES:
+        - Export maps as images
+        - For presentations or documentation
     """
 
     if graph is None:
@@ -105,7 +106,7 @@ def save_map(graph, filename="karte.png"):
     if config.DEBUG_MODE:
         print(f" Speichere Karte als {filename}...")
 
-    # Karte zeichnen (ohne anzuzeigen)
+    # Draw the map (without showing it)
     fig, ax = ox.plot_graph(
         graph,
         node_color=config.COLOR_NODES,
@@ -124,34 +125,8 @@ def save_map(graph, filename="karte.png"):
         print(f"OK: Karte gespeichert: {filename}")
 
 
-def highlight_path(graph, path_nodes, color="#FF00FF"):
-    """
-    Hebt einen Weg auf der Karte farblich hervor.
-
-    PARAMETER:
-        graph: Die Straßenkarte
-        path_nodes (list): Liste von Knoten-IDs, die den Weg bilden
-        color (str): Farbe für den Weg (Hex-Code)
-
-    STATUS: Platzhalter für Phase 4
-
-    SPÄTER WIRD HIER IMPLEMENTIERT:
-        - Weg als farbige Linie zeichnen
-        - Farbverlauf (Start → Ende)
-        - Start- und Endpunkt markieren
-    """
-
-    print("WARNUNG: highlight_path() ist noch nicht implementiert")
-    print("   → Wird in Phase 4 entwickelt")
-
-    # TODO Phase 4:
-    # 1. Kanten zwischen den Knoten finden
-    # 2. Diese Kanten farbig zeichnen
-    # 3. Start/Ende mit Markern versehen
-
-
 # ============================================================================
-# TEST-CODE
+# TEST CODE
 # ============================================================================
 
 if __name__ == "__main__":
