@@ -5,8 +5,9 @@ Verantwortlich für die grafische Darstellung der Karte.
 
 HAUPTAUFGABEN:
 1. Straßenkarte zeichnen
-2. Später: Routen hervorheben
-3. Später: Animationen für Live-Replay
+2. Karte als Bild speichern
+
+Routen und Animationen zeigt die 3D-Ansicht im Browser (server.py und web/).
 """
 
 import matplotlib.pyplot as plt
@@ -122,32 +123,6 @@ def save_map(graph, filename="karte.png"):
 
     if config.DEBUG_MODE:
         print(f"OK: Karte gespeichert: {filename}")
-
-
-def highlight_path(graph, path_nodes, color="#FF00FF"):
-    """
-    Hebt einen Weg auf der Karte farblich hervor.
-
-    PARAMETER:
-        graph: Die Straßenkarte
-        path_nodes (list): Liste von Knoten-IDs, die den Weg bilden
-        color (str): Farbe für den Weg (Hex-Code)
-
-    STATUS: Platzhalter für Phase 4
-
-    SPÄTER WIRD HIER IMPLEMENTIERT:
-        - Weg als farbige Linie zeichnen
-        - Farbverlauf (Start → Ende)
-        - Start- und Endpunkt markieren
-    """
-
-    print("WARNUNG: highlight_path() ist noch nicht implementiert")
-    print("   → Wird in Phase 4 entwickelt")
-
-    # TODO Phase 4:
-    # 1. Kanten zwischen den Knoten finden
-    # 2. Diese Kanten farbig zeichnen
-    # 3. Start/Ende mit Markern versehen
 
 
 # ============================================================================

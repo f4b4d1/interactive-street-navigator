@@ -3,180 +3,95 @@ HAUPTPROGRAMM
 =============
 ⭐ HIER BEGINNT ALLES! ⭐
 
-Diese Datei ist der Einstiegspunkt des Programms.
-Sie koordiniert alle anderen Module:
-    1. Lädt die Karte (map_loader.py)
-    2. Zeigt die Karte an (visualizer.py)
-    3. Nutzt Einstellungen (config.py)
+    python src/main.py                              3D-Stadt im Browser
+    python src/main.py --city "Remscheid, Germany"  andere Stadt
+    python src/main.py --classic                    2D-Fenster (Phase 1 und 2)
 
 ABHÄNGIGKEITEN:
-    main.py → config.py      (liest Einstellungen)
-    main.py → map_loader.py  (lädt Kartendaten)
-    main.py → visualizer.py  (zeigt Karte an)
+    main.py → server.py → city.py, navigator.py, pathfinding.py, commands.py
+    main.py → visualizer.py, interactive_map.py  (nur mit --classic)
 """
 
+import argparse
 import sys
+import webbrowser
+
 import config
-from map_loader import load_map
-from visualizer import show_map, save_map
-from navigator import Navigator
-from interactive_map import InteractiveMap
+
+
+def start_browser_view(city, port, open_browser):
+    """Startet den lokalen Server und öffnet die 3D-Stadt."""
+    from server import create_server
+
+    try:
+        server = create_server(city, port)
+    except OSError as error:
+        print(f"FEHLER: Port {port} kann nicht benutzt werden ({error}).")
+        print(f"   Läuft das Programm schon? Sonst: python src/main.py --port {port + 1}")
+        sys.exit(1)
+
+    url = f"http://{config.SERVER_HOST}:{port}"
+    print(f"\n{city} wird geladen.")
+    print("Beim ersten Mal dauert das ein bis zwei Minuten, danach nur noch Sekunden.")
+    print(f"\n   {url}\n\nBeenden mit Strg+C")
+
+    if open_browser:
+        webbrowser.open(url)
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
+
+
+def start_classic_view(city):
+    """Das ursprüngliche 2D-Fenster mit matplotlib."""
+    from map_loader import load_map
+
+    config.CITY_NAME = city
+    graph = load_map(city)
+    if graph is None:
+        sys.exit(1)
+
+    print("  [1] Statische Karte anzeigen (Phase 1)")
+    print("  [2] Interaktive Navigation (Phase 2)")
+    mode = ""
+    while mode not in ("1", "2"):
+        mode = input("Deine Wahl (1 oder 2): ").strip()
+
+    if mode == "2":
+        from interactive_map import InteractiveMap
+        from navigator import Navigator
+        InteractiveMap(graph, Navigator(graph)).run()
+        return
+
+    from visualizer import save_map, show_map
+    show_map(graph)
+    filename = input("Karte speichern? Dateiname (oder Enter zum Überspringen): ").strip()
+    if filename:
+        save_map(graph, filename if filename.endswith(".png") else filename + ".png")
 
 
 def main():
-    """
-    Die Hauptfunktion - orchestriert das gesamte Programm.
+    # Ältere Windows-Terminals können Umlaute und Pfeile sonst nicht ausgeben
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
 
-    ABLAUF:
-        1. Begrüßung anzeigen
-        2. Karte laden
-        3. Karte visualisieren
-        4. Optional: Karte speichern
-    """
+    parser = argparse.ArgumentParser(description="Fahre durch echte Städte aus OpenStreetMap.")
+    parser.add_argument("--city", default=config.CITY_NAME, help='zum Beispiel "Bamberg, Germany"')
+    parser.add_argument("--classic", action="store_true", help="2D-Fenster statt Browser")
+    parser.add_argument("--port", type=int, default=config.SERVER_PORT)
+    parser.add_argument("--no-browser", action="store_true", help="Browser nicht automatisch öffnen")
+    args = parser.parse_args()
 
-    print("\n" + "="*60)
-    print("INTERAKTIVE STRASSENKARTEN-NAVIGATION")
-    print("="*60)
-    print(f"Stadt: {config.CITY_NAME}")
-    print(f"Netzwerk-Typ: {config.NETWORK_TYPE}")
-    print("="*60 + "\n")
+    if args.classic:
+        start_classic_view(args.city)
+    else:
+        start_browser_view(args.city, args.port, not args.no_browser)
 
-    # ========================================================================
-    # SCHRITT 1: KARTE LADEN
-    # ========================================================================
-
-    print("Schritt 1/3: Kartendaten laden...")
-    print("-" * 60)
-
-    # Rufe load_map() aus map_loader.py auf
-    # Diese Funktion gibt einen networkx-Graph zurück
-    graph = load_map()
-
-    # Fehlerbehandlung: Was, wenn die Karte nicht geladen werden konnte?
-    if graph is None:
-        print("\nFEHLER: Programm wird beendet, da keine Karte geladen werden konnte.")
-        print("TIPP: Ueberpruefe die Einstellungen in src/config.py")
-        sys.exit(1)  # Programm mit Fehlercode beenden
-
-    print("-" * 60)
-
-    # ========================================================================
-    # SCHRITT 2: MODUS WÄHLEN
-    # ========================================================================
-
-    print("\nSchritt 2/3: Modus waehlen...")
-    print("-" * 60)
-    print("Welchen Modus möchtest du starten?")
-    print("  [1] Statische Karte anzeigen (Phase 1)")
-    print("  [2] Interaktive Navigation (Phase 2)")
-    print("-" * 60)
-
-    #WHILE-SCHLEIFE: Frage so lange, bis gültige Eingabe (1 oder 2)
-    mode = None
-    while mode not in ["1", "2"]:
-        mode = input("Deine Wahl (1 oder 2): ").strip()
-
-        # Prüfe, ob Eingabe gültig ist
-        if mode not in ["1", "2"]:
-            print("FEHLER: Bitte nur '1' oder '2' eingeben!")
-            print()  # Leerzeile für bessere Lesbarkeit
-
-    # ========================================================================
-    # MODUS 1: STATISCHE VISUALISIERUNG
-    # ========================================================================
-
-    if mode == "1":
-        print("\nSchritt 3/3: Statische Karte wird angezeigt...")
-        print("-" * 60)
-
-        # Rufe show_map() aus visualizer.py auf
-        # Diese Funktion öffnet ein Fenster mit der Karte
-        show_map(graph)
-
-        print("-" * 60)
-
-        # Optional: Karte speichern
-        print("\nMoechtest du die Karte als Bild speichern?")
-        user_input = input("   Dateiname eingeben (oder Enter zum Überspringen): ").strip()
-
-        if user_input:
-            # Stelle sicher, dass die Datei mit .png endet
-            if not user_input.endswith('.png'):
-                user_input += '.png'
-
-            save_map(graph, filename=user_input)
-        else:
-            print("   Uebersprungen")
-
-    # ========================================================================
-    # MODUS 2: INTERAKTIVE NAVIGATION
-    # ========================================================================
-
-    elif mode == "2":
-        print("\nSchritt 3/3: Interaktive Navigation wird gestartet...")
-        print("-" * 60)
-
-        # Navigator initialisieren
-        # Navigator verwaltet die aktuelle Position und Bewegung
-        print("Initialisiere Navigator...")
-        navigator = Navigator(graph)
-
-        # Zeige Startposition
-        start_pos = navigator.get_current_position()
-        print(f"Startposition: Knoten {start_pos['node']}")
-        print(f"   GPS: {start_pos['coords'][0]:.6f}, {start_pos['coords'][1]:.6f}")
-
-        # Zeige verfügbare Richtungen am Start
-        start_directions = navigator.get_available_directions()
-        print("\nVerfuegbare Richtungen am Start:")
-        for direction, node in start_directions.items():
-            if node:
-                print(f"   {direction.capitalize():10s}: → Knoten {node}")
-
-        print("-" * 60)
-
-        # Interaktive Karte starten
-        # InteractiveMap verbindet Visualisierung mit Navigator
-        interactive_map = InteractiveMap(graph, navigator)
-        interactive_map.run()
-
-    # HINWEIS: Der "else"-Fall kann nicht mehr auftreten,
-    # da die while-Schleife oben nur gültige Eingaben durchlässt
-
-    # ========================================================================
-    # ABSCHLUSS
-    # ========================================================================
-
-    print("\n" + "="*60)
-    print("Programm erfolgreich beendet!")
-    print("="*60)
-    print("\nNAECHSTE SCHRITTE:")
-    print("   Phase 3: Automatische Navigation (Kommandofolgen)")
-    print("   Phase 4: Sackgassen-Erkennung")
-    print("   Phase 5: Strassentyp-Filter (Forstwege, Autobahnen)")
-    print("="*60 + "\n")
-
-
-# ============================================================================
-# PROGRAMM-EINSTIEGSPUNKT
-# ============================================================================
-
-# Diese Zeilen stellen sicher, dass main() nur ausgeführt wird,
-# wenn diese Datei direkt gestartet wird (nicht wenn sie importiert wird)
 
 if __name__ == "__main__":
-    # __name__ ist eine spezielle Variable in Python
-    # __name__ == "__main__" bedeutet: Diese Datei wurde direkt ausgeführt
-    # (nicht als Modul importiert)
-
     try:
         main()
     except KeyboardInterrupt:
-        # Wenn der Benutzer Ctrl+C drückt
-        print("\n\nProgramm durch Benutzer abgebrochen (Ctrl+C)")
-        sys.exit(0)
-    except Exception as e:
-        # Fange alle unerwarteten Fehler ab
-        print(f"\n\nUNERWARTETER FEHLER: {e}")
-        print("Bitte melde diesen Fehler!")
-        sys.exit(1)
+        print("\nBeendet.")

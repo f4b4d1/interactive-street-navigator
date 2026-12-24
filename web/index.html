@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Street Navigator</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f9bd12'/%3E%3Cpath d='M16 27V15m0 0 0-9m0 9 9-5' stroke='%23111' stroke-width='4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="loading">
+<canvas id="scene" aria-label="3D-Ansicht der Stadt"></canvas>
+
+<section id="loader" aria-live="polite">
+  <div class="town-sign big"><strong id="loader-city">Stadt</strong></div>
+  <div class="road" role="progressbar" aria-label="Ladefortschritt"><i id="loader-bar"></i></div>
+  <p id="loader-text">Verbinde</p>
+  <div id="loader-retry" hidden>
+    <form id="loader-form">
+      <label for="loader-input">Andere Stadt versuchen</label>
+      <div class="row"><input id="loader-input" placeholder="Stadt, Land" autocomplete="off"><button class="primary">Laden</button></div>
+    </form>
+    <button id="loader-return" class="quiet" hidden>Zurück zur vorherigen Stadt</button>
+  </div>
+</section>
+
+<div id="hud">
+  <aside id="panel">
+    <header class="town-sign">
+      <strong id="city-name"></strong>
+      <span id="explored"></span>
+      <button id="change-city" type="button">Stadt wechseln</button>
+    </header>
+
+    <div class="sheet">
+      <nav role="tablist" aria-label="Werkzeuge">
+        <button role="tab" id="tab-route" aria-controls="page-route" aria-selected="true">Route</button>
+        <button role="tab" id="tab-race" aria-controls="page-race" aria-selected="false">Duell</button>
+        <button role="tab" id="tab-reach" aria-controls="page-reach" aria-selected="false">Reichweite</button>
+        <button role="tab" id="tab-commands" aria-controls="page-commands" aria-selected="false">Ansage</button>
+      </nav>
+
+      <div class="goal" id="goal-box">
+        <label for="goal">Ziel</label>
+        <input id="goal" placeholder="Straße suchen oder Karte anklicken" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="goal-list">
+        <ul id="goal-list" role="listbox" hidden></ul>
+      </div>
+
+      <section role="tabpanel" id="page-route" aria-labelledby="tab-route">
+        <div class="choice" id="profile" role="radiogroup" aria-label="Routenprofil">
+          <button role="radio" aria-checked="true" data-value="time">Schnell</button>
+          <button role="radio" aria-checked="false" data-value="length">Kurz</button>
+          <button role="radio" aria-checked="false" data-value="flat">Flach</button>
+        </div>
+        <label class="inline">Algorithmus
+          <select id="algorithm">
+            <option value="astar">A*</option>
+            <option value="dijkstra">Dijkstra</option>
+            <option value="bidirectional">Bidirektional</option>
+            <option value="greedy">Greedy</option>
+          </select>
+        </label>
+        <button id="route-start" class="primary wide">Route suchen</button>
+        <div id="route-result" hidden>
+          <div class="facts" id="route-facts"></div>
+          <figure><svg id="route-profile" viewBox="0 0 300 64" preserveAspectRatio="none" role="img"></svg><figcaption id="route-heights"></figcaption></figure>
+          <div class="row"><button id="route-drive" class="primary">Losfahren</button><button id="route-clear">Route löschen</button></div>
+          <ol id="route-steps"></ol>
+        </div>
+      </section>
+
+      <section role="tabpanel" id="page-race" aria-labelledby="tab-race" hidden>
+        <p>Vier Algorithmen suchen gleichzeitig denselben Weg. Jede leuchtende Straße wurde untersucht. Wer weniger braucht, sucht klüger.</p>
+        <button id="race-start" class="primary wide">Duell starten</button>
+        <ul id="race-result"></ul>
+        <p id="race-verdict" class="note"></p>
+        <button id="race-close" class="wide" hidden>Zurück zur Stadt</button>
+      </section>
+
+      <section role="tabpanel" id="page-reach" aria-labelledby="tab-reach" hidden>
+        <p>Wie weit kommst du von hier aus, wenn du dich ans Tempolimit hältst?</p>
+        <label class="slider"><span>Fahrzeit</span><output id="reach-minutes">8 Minuten</output>
+          <input type="range" id="reach-time" min="1" max="30" step="0.25" value="8"></label>
+        <p class="big-fact"><strong id="reach-km"></strong> <span>der Straßen erreichbar</span></p>
+        <button id="reach-start" class="primary wide">Von hier neu berechnen</button>
+      </section>
+
+      <section role="tabpanel" id="page-commands" aria-labelledby="tab-commands" hidden>
+        <p>Sag dem Auto wie ein Beifahrer, wo es abbiegen soll. In Sackgassen wendet es von selbst.</p>
+        <div class="keys" aria-label="Kommando anhängen">
+          <button data-word="links" aria-label="links">←</button><button data-word="geradeaus" aria-label="geradeaus">↑</button>
+          <button data-word="rechts" aria-label="rechts">→</button><button data-word="wenden" aria-label="wenden">↶</button>
+        </div>
+        <form id="command-form">
+          <label for="command-text">Kommandos</label>
+          <input id="command-text" placeholder="links, rechts, 2x geradeaus" autocomplete="off">
+          <button class="primary wide">Abfahren</button>
+        </form>
+        <p id="command-note" class="note" aria-live="polite"></p>
+      </section>
+    </div>
+  </aside>
+
+  <div id="signpost" aria-live="polite"></div>
+
+  <div id="dash">
+    <div id="limit" title="Tempolimit"></div>
+    <div id="speed"><strong>0</strong><span>km/h</span></div>
+    <div id="street"></div>
+  </div>
+
+  <div id="autobar" hidden>
+    <span id="auto-text"></span>
+    <div class="choice" id="pace" role="radiogroup" aria-label="Zeitraffer">
+      <button role="radio" aria-checked="false" data-value="1">1×</button>
+      <button role="radio" aria-checked="true" data-value="3">3×</button>
+      <button role="radio" aria-checked="false" data-value="8">8×</button>
+    </div>
+    <button id="auto-stop">Selbst fahren</button>
+  </div>
+
+  <div id="corner">
+    <canvas id="minimap" width="400" height="400" role="button" tabindex="0" aria-label="Karte öffnen"></canvas>
+    <label class="daytime"><span id="clock"></span><input type="range" id="hour" min="0" max="24" step="0.05" aria-label="Tageszeit"></label>
+    <div class="row tools">
+      <button id="btn-view" title="Kamera wechseln (C)">Kamera</button>
+      <button id="btn-map" title="Karte (M)" aria-pressed="false">Karte</button>
+      <button id="btn-explore" title="Auto erkundet die Stadt allein (E)" aria-pressed="false">Entdecken</button>
+    </div>
+    <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Daten © OpenStreetMap</a>
+  </div>
+
+  <div id="race-labels" hidden></div>
+  <div id="popup" hidden><strong></strong><div class="row"><button class="primary" id="popup-go">Hierher fahren</button><button id="popup-place">Auto hier abstellen</button></div></div>
+  <div id="toast" role="status"></div>
+  <div id="touch"><button data-key="left" aria-label="links">←</button><button data-key="gas" aria-label="Gas">↑</button><button data-key="brake" aria-label="Bremse">↓</button><button data-key="right" aria-label="rechts">→</button></div>
+  <button id="panel-toggle" aria-expanded="true" aria-controls="panel">Menü</button>
+</div>
+
+<dialog id="city-dialog">
+  <form method="dialog" id="city-form">
+    <h2>Welche Stadt?</h2>
+    <input id="city-input" placeholder="Remscheid, Germany" autocomplete="off" aria-label="Stadt, Land">
+    <p>Der erste Besuch lädt Straßen, Gebäude und Gelände herunter. Eine Stadt wie Solingen braucht ein bis zwei Minuten, Millionenstädte deutlich länger.</p>
+    <div class="row"><button class="primary" value="ok">Hinfahren</button><button value="cancel" type="button" id="city-cancel">Abbrechen</button></div>
+  </form>
+</dialog>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

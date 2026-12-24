@@ -56,13 +56,20 @@ class InteractiveMap:
         self.ax_inset = self.fig.add_axes([0.65, 0.65, 0.3, 0.3])
         self.ax_inset.set_facecolor('#F0F0F0')  # Hellgrauer Hintergrund
 
+        # matplotlib belegt einige Tasten selbst (Pfeil links = "Ansicht zurück").
+        # Diese Belegung stört hier und wird entfernt.
+        manager = getattr(self.fig.canvas, "manager", None)
+        if manager is not None and getattr(manager, "key_press_handler_id", None) is not None:
+            self.fig.canvas.mpl_disconnect(manager.key_press_handler_id)
+
         # Event-Handler für Tasteneingaben registrieren
         # Jedes Mal wenn eine Taste gedrückt wird, wird self.on_key_press aufgerufen
         self.fig.canvas.mpl_connect('key_press_event', self.on_key_press)
 
-        # Marker für aktuelle Position (wird später hinzugefügt)
-        self.position_marker = None
-        self.direction_arrow = None
+        # Das Straßennetz wird nur EINMAL gezeichnet. Alles, was sich pro Schritt
+        # ändert (Position, Pfeil, Ausfahrten), merken wir uns zum Wegräumen.
+        self.base_drawn = False
+        self.moving_parts = []
 
         if config.DEBUG_MODE:
             print("\nInteraktive Karte initialisiert")
@@ -76,26 +83,28 @@ class InteractiveMap:
         Zeichnet die Grundkarte (Straßen und Kreuzungen).
 
         ABLAUF:
-            1. Lösche alten Inhalt
-            2. Zeichne Straßennetz
-            3. Setze Titel und Legende
+            1. Zeichne das Straßennetz (nur beim ersten Mal)
+            2. Räume die Markierungen vom letzten Schritt weg
+            3. Aktualisiere den Titel
         """
 
-        # Lösche vorherigen Inhalt
-        self.ax.clear()
+        if not self.base_drawn:
+            ox.plot_graph(
+                self.graph,
+                ax=self.ax,
+                node_color=config.COLOR_NODES,
+                node_size=config.NODE_SIZE,
+                edge_color=config.COLOR_EDGES,
+                edge_linewidth=0.5,
+                bgcolor=config.COLOR_BACKGROUND,
+                show=False,
+                close=False
+            )
+            self.base_drawn = True
 
-        # Zeichne Straßennetz mit osmnx
-        ox.plot_graph(
-            self.graph,
-            ax=self.ax,
-            node_color=config.COLOR_NODES,
-            node_size=config.NODE_SIZE,
-            edge_color=config.COLOR_EDGES,
-            edge_linewidth=0.5,
-            bgcolor=config.COLOR_BACKGROUND,
-            show=False,
-            close=False
-        )
+        for part in self.moving_parts:
+            part.remove()
+        self.moving_parts = []
 
         # Titel mit Statistiken
         stats = self.navigator.get_statistics()
@@ -128,15 +137,14 @@ class InteractiveMap:
         y = self.graph.nodes[node]['y']  # Breitengrad (Nord-Süd)
         x = self.graph.nodes[node]['x']  # Längengrad (Ost-West)
 
-        # Zeichne besuchte Knoten grün
-        for visited_node in self.navigator.visited_nodes[:-1]:  # Alle außer aktueller
-            vy = self.graph.nodes[visited_node]['y']
-            vx = self.graph.nodes[visited_node]['x']
-            self.ax.plot(vx, vy, 'o', color='#00FF00', markersize=3, zorder=5)
+        # Zeichne besuchte Knoten grün (alle außer der aktuellen Position)
+        visited = [self.graph.nodes[n] for n in self.navigator.visited_nodes[:-1]]
+        self.moving_parts += self.ax.plot([n['x'] for n in visited], [n['y'] for n in visited],
+                                          'o', color='#00FF00', markersize=3, zorder=5)
 
         # Zeichne aktuelle Position als großen roten Kreis
-        self.ax.plot(x, y, 'o', color='#FF0000', markersize=7, zorder=10,
-                    markeredgecolor='white', markeredgewidth=2)
+        self.moving_parts += self.ax.plot(x, y, 'o', color='#FF0000', markersize=7, zorder=10,
+                                          markeredgecolor='white', markeredgewidth=2)
 
         # Zeichne Richtungspfeil
         # Berechne Pfeilendpunkt basierend auf Blickrichtung
@@ -155,7 +163,7 @@ class InteractiveMap:
             arrowstyle='->', mutation_scale=5,
             color='yellow', linewidth=2, zorder=11
         )
-        self.ax.add_patch(arrow)
+        self.moving_parts.append(self.ax.add_patch(arrow))
 
         # Zeichne verfügbare Richtungen
         self._draw_available_directions()
@@ -167,7 +175,6 @@ class InteractiveMap:
 
         VISUALISIERUNG:
             - Grüne Linien zu möglichen Zielen
-            - Beschriftung der Richtung (L/R/S/B)
         """
 
         directions = self.navigator.get_available_directions()
@@ -184,24 +191,8 @@ class InteractiveMap:
                 tx = self.graph.nodes[target_node]['x']
 
                 # Zeichne grüne Linie
-                self.ax.plot([cx, tx], [cy, ty], 'g-', linewidth=2, alpha=0.6, zorder=4)
-
-                # Beschriftung in der Mitte der Linie
-                mid_x = (cx + tx) / 2
-                mid_y = (cy + ty) / 2
-
-                # Kürzel für Richtung
-                label_map = {
-                    'straight': 'S',
-                    'left': 'L',
-                    'right': 'R',
-                    'back': 'B'
-                }
-                label = label_map.get(direction_name, '?')
-
-                # self.ax.text(mid_x, mid_y, label, fontsize=7, color='green',
-                #           bbox=dict(boxstyle='round', facecolor='white', alpha=0.8),
-                #           ha='center', va='center', zorder=6)
+                self.moving_parts += self.ax.plot([cx, tx], [cy, ty], 'g-',
+                                                  linewidth=2, alpha=0.6, zorder=4)
 
 
     def draw_zoom_inset(self):
@@ -342,8 +333,7 @@ class InteractiveMap:
         arrow = FancyArrowPatch(
             (x, y), (x + dx, y + dy),
             arrowstyle='->', mutation_scale=40,
-            color='yellow', linewidth=4, zorder=11,
-            edgecolor='black'
+            color='yellow', linewidth=4, zorder=11
         )
         self.ax_inset.add_patch(arrow)
 
@@ -458,7 +448,7 @@ class InteractiveMap:
 
         print(f"\nVerfuegbare Richtungen:")
         for direction, node in directions.items():
-            status = f"-> Knoten {node}" if node else "Nicht verfuegbar"
+            status = f"-> Knoten {node}" if node is not None else "Nicht verfuegbar"
             print(f"   {direction.capitalize():10s}: {status}")
 
         print("="*60 + "\n")

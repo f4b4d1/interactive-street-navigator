@@ -35,10 +35,12 @@ ENV/
 .DS_Store
 
 # Project specific
-data/              # OpenStreetMap cache
-*.png              # Gespeicherte Kartenbilder
-*.jpg
-*.jpeg
+# (Kommentare muessen in .gitignore auf einer eigenen Zeile stehen,
+#  sonst gehoeren sie zum Muster und die Regel greift nicht!)
+data/
+/*.png
+/*.jpg
+/*.jpeg
 
 # Logs
 *.log
