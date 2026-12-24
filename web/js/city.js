@@ -40,7 +40,7 @@ export class City {
   }
 
   constructor(data, heights, buildings, land) {
-    Object.assign(this, { name: data.name, query: data.query, warnings: data.warnings, nodes: data.nodes });
+    Object.assign(this, { name: data.name, query: data.query, warnings: data.warnings, roadGroups: data.roadGroups, nodes: data.nodes });
     this.grid = data.grid;
     this.heights = heights;
     this.buildings = buildings;

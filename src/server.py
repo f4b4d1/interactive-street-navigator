@@ -12,12 +12,13 @@ answers the interface's questions as JSON:
     GET  /api/terrain      elevation grid  (float32)
     GET  /api/buildings    buildings       (binary format from city.py)
     GET  /api/landcover    land cover      (PNG)
-    POST /api/route        find a route              {"start", "goal", "algorithm", "profile"}
-    POST /api/race         compare all algorithms    {"start", "goal", "profile"}
-    POST /api/reach        reachability              {"start"}
+    POST /api/route        find a route              {"start", "goal", "algorithm", "profile", "avoid"}
+    POST /api/race         compare all algorithms    {"start", "goal", "profile", "avoid"}
+    POST /api/reach        reachability              {"start", "avoid"}
     POST /api/commands     command sequence          {"edge", "text"}
 
 The browser refers to edges by their number (position in the list).
+"avoid" is a list of names from ROAD_GROUPS in road_filter.py.
 """
 
 import json
@@ -34,6 +35,7 @@ from commands import CommandError, parse_commands, run_commands
 from directions import describe_route
 from navigator import Navigator, arrival_heading, find_exits
 from pathfinding import ALGORITHMS, PROFILES, find_path, reachable
+from road_filter import ROAD_GROUPS, blocked_edges, groups_in, road_types
 
 MAX_REACH_SECONDS = 30 * 60
 MAX_BODY_BYTES = 100_000
@@ -123,6 +125,7 @@ class World:
             "warnings": city.warnings,
             "grid": {"x0": grid.x0, "y0": grid.y0, "cell": grid.cell,
                      "rows": grid.heights.shape[0], "cols": grid.heights.shape[1]},
+            "roadGroups": groups_in(graph),
             "hasLandcover": bool(city.landcover_png),
             "nodes": [[round(d["px"], 1), round(d["py"], 1)] for _, d in graph.nodes(data=True)],
             "edges": packed,
@@ -146,12 +149,21 @@ class World:
             raise RequestError(f"Unbekannter Wert bei „{key}“.")
         return value
 
-    def _search(self, start, goal, algorithm, profile):
+    @staticmethod
+    def _avoid(request):
+        names = request.get("avoid", [])
+        if not isinstance(names, list) or not all(
+                isinstance(name, str) and name in ROAD_GROUPS for name in names):
+            raise RequestError("Unbekannter Wert bei „avoid“.")
+        return names
+
+    def _search(self, start, goal, algorithm, profile, avoid, blocked):
         graph = self.city.graph
-        result = find_path(graph, start, goal, algorithm, profile)
+        result = find_path(graph, start, goal, algorithm, profile, blocked)
         if not result.found:
             raise RequestError("Zu diesem Ziel führt keine Straße.")
         data = [graph.edges[edge] for edge in result.path]
+        unwanted = set().union(*(ROAD_GROUPS[name] for name in avoid))
         return result, {
             "algorithm": algorithm,
             "path": [self.edge_index[edge] for edge in result.path],
@@ -160,6 +172,8 @@ class World:
             "meters": round(sum(d["length"] for d in data)),
             "seconds": round(sum(d["time"] for d in data)),
             "ascent": round(sum(d["ascent"] for d in data)),
+            # Metres on avoided street types for which there was no way around
+            "unavoidable": round(sum(d["length"] for d in data if road_types(d) & unwanted)),
             "explored": [[self.edge_index[edge], *steps] for edge, steps in result.explored.items()],
         }
 
@@ -167,7 +181,9 @@ class World:
         start, goal = self._node(request, "start"), self._node(request, "goal")
         algorithm = self._choice(request, "algorithm", ALGORITHMS, "astar")
         profile = self._choice(request, "profile", PROFILES, "time")
-        result, answer = self._search(start, goal, algorithm, profile)
+        avoid = self._avoid(request)
+        blocked = blocked_edges(self.city.graph, avoid, start, goal)
+        result, answer = self._search(start, goal, algorithm, profile, avoid, blocked)
         answer["directions"] = describe_route(self.city.graph, result.path)
         answer["profile"] = height_profile(self.city.graph, self.city.grid, result.path)
         return answer
@@ -175,13 +191,18 @@ class World:
     def race(self, request):
         start, goal = self._node(request, "start"), self._node(request, "goal")
         profile = self._choice(request, "profile", PROFILES, "length")
-        return {"results": [self._search(start, goal, name, profile)[1] for name in ALGORITHMS]}
+        avoid = self._avoid(request)
+        blocked = blocked_edges(self.city.graph, avoid, start, goal)
+        return {"results": [self._search(start, goal, name, profile, avoid, blocked)[1]
+                            for name in ALGORITHMS]}
 
     def reach(self, request):
-        times = reachable(self.city.graph, self._node(request, "start"), MAX_REACH_SECONDS)
+        start = self._node(request, "start")
+        blocked = blocked_edges(self.city.graph, self._avoid(request), start)
+        times = reachable(self.city.graph, start, MAX_REACH_SECONDS, blocked)
         reached = []
         for i, (u, v, key) in enumerate(self.edges):
-            if u in times:
+            if u in times and (u, v, key) not in blocked:
                 begin = times[u]
                 reached.append([i, round(begin, 1),
                                 round(begin + self.city.graph.edges[u, v, key]["time"], 1)])

@@ -69,8 +69,8 @@ def make_heuristic(graph, goal, profile):
     return estimate
 
 
-def _search(graph, start, goal, profile, priority, name):
-    """The shared core of Dijkstra, A* and greedy."""
+def _search(graph, start, goal, profile, blocked, priority, name):
+    """The shared core of Dijkstra, A* and greedy. Edges in `blocked` are never used."""
     result = SearchResult(name)
     costs, came_by, settled_at = {start: 0.0}, {}, {}
     order = itertools.count()                     # tie: first come, first served
@@ -86,6 +86,8 @@ def _search(graph, start, goal, profile, priority, name):
             result.path = _walk_back(came_by, goal)
             break
         for edge in graph.out_edges(node, keys=True):
+            if edge in blocked:
+                continue
             target = edge[1]
             result.explored[edge] = settled_at[node]
             if target in settled_at:
@@ -117,21 +119,21 @@ def _with_end_steps(explored, settled_at, total, end):
             for edge, step in explored.items()}
 
 
-def dijkstra(graph, start, goal, profile="length"):
-    return _search(graph, start, goal, profile, lambda cost, node: cost, "dijkstra")
+def dijkstra(graph, start, goal, profile="length", blocked=frozenset()):
+    return _search(graph, start, goal, profile, blocked, lambda cost, node: cost, "dijkstra")
 
 
-def astar(graph, start, goal, profile="length"):
+def astar(graph, start, goal, profile="length", blocked=frozenset()):
     estimate = make_heuristic(graph, goal, profile)
-    return _search(graph, start, goal, profile, lambda cost, node: cost + estimate(node), "astar")
+    return _search(graph, start, goal, profile, blocked, lambda cost, node: cost + estimate(node), "astar")
 
 
-def greedy(graph, start, goal, profile="length"):
+def greedy(graph, start, goal, profile="length", blocked=frozenset()):
     estimate = make_heuristic(graph, goal, profile)
-    return _search(graph, start, goal, profile, lambda cost, node: estimate(node), "greedy")
+    return _search(graph, start, goal, profile, blocked, lambda cost, node: estimate(node), "greedy")
 
 
-def bidirectional(graph, start, goal, profile="length"):
+def bidirectional(graph, start, goal, profile="length", blocked=frozenset()):
     """
     Dijkstra from both sides. The search from the goal follows the edges
     backwards. It is not finished at the first meeting, but only when no route
@@ -160,6 +162,8 @@ def bidirectional(graph, start, goal, profile="length"):
         settled[side][node] = step
         edges = graph.out_edges(node, keys=True) if side == 0 else graph.in_edges(node, keys=True)
         for edge in edges:
+            if edge in blocked:
+                continue
             target = edge[1 - side]
             explored[side][edge] = step
             if target in settled[side]:
@@ -195,15 +199,15 @@ ALGORITHMS = {
 }
 
 
-def find_path(graph, start, goal, algorithm="astar", profile="length"):
+def find_path(graph, start, goal, algorithm="astar", profile="length", blocked=frozenset()):
     """Runs an algorithm and measures its running time."""
     began = time.perf_counter()
-    result = ALGORITHMS[algorithm](graph, start, goal, profile)
+    result = ALGORITHMS[algorithm](graph, start, goal, profile, blocked)
     result.milliseconds = (time.perf_counter() - began) * 1000
     return result
 
 
-def reachable(graph, start, max_seconds):
+def reachable(graph, start, max_seconds, blocked=frozenset()):
     """
     How far can you get in a given time? (isochrone)
     RETURNS: {node: seconds from start}
@@ -215,8 +219,11 @@ def reachable(graph, start, max_seconds):
         if node in done:
             continue
         done[node] = seconds
-        for _, target, data in graph.out_edges(node, data=True):
-            arrival = seconds + data["time"]
+        for edge in graph.out_edges(node, keys=True):
+            if edge in blocked:
+                continue
+            target = edge[1]
+            arrival = seconds + graph.edges[edge]["time"]
             if arrival <= max_seconds and arrival < times.get(target, math.inf):
                 times[target] = arrival
                 heapq.heappush(queue, (arrival, next(order), target))

@@ -30,6 +30,7 @@ You need Python 3.10+ and a browser with WebGL2. The interface is in German.
 | **Route** (Route) | Type in a destination or click on it. Fast, short or flat, with elevation profile, turn-by-turn directions and automatic driving. |
 | **Race** (Duell) | Dijkstra, A*, bidirectional search and greedy look for the same route at the same time. |
 | **Reachability** (Reichweite) | Which streets can you reach in 1 to 30 minutes? |
+| **Avoid** (Vermeiden) | Leave out motorways and expressways or living streets in routes, races and reachability. If there is no way around, the app uses as little of them as possible and says so. |
 | **Commands** (Ansage) | "links, rechts, 2x geradeaus" (left, right, 2x straight): the car follows your commands and turns around in dead ends. |
 | **Explore** (Entdecken) | The car explores unknown streets. Your progress is saved. |
 
@@ -60,6 +61,7 @@ src/
   navigator.py       junctions, exits, heading
   commands.py        command sequences and dead ends
   pathfinding.py     Dijkstra, A*, bidirectional, greedy, reachability
+  road_filter.py     avoid certain street types
   directions.py      turn-by-turn directions
   city.py            terrain, buildings, forest and water
   server.py          connection to the browser
@@ -68,6 +70,10 @@ src/
 web/                 3D view in plain WebGL2, no libraries
 tests/               python -m unittest discover tests
 ```
+
+Forest tracks are not part of the map by default, because `NETWORK_TYPE = "drive"` in `config.py` only
+loads roads for cars. With another network type that contains them, "Feld- und Waldwege" appears as a
+further choice under "Vermeiden".
 
 ## How the algorithms differ
 
@@ -88,7 +94,7 @@ The tests compare the three exact methods with `networkx` on random street netwo
 - [x] Phase 2: Keyboard navigation
 - [x] Phase 3: Command sequences
 - [x] Phase 4: Detect dead ends and turn around
-- [ ] Phase 5: Filter street types (avoid motorways, forest tracks)
+- [x] Phase 5: Filter street types (avoid motorways, forest tracks)
 - [x] Phase 6: Pathfinding with Dijkstra, A* and others
 
 ## Data and licence

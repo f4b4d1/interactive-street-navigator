@@ -21,7 +21,7 @@ button:disabled { opacity: .5; cursor: wait; }
 button.wide { width: 100%; }
 button.quiet { background: none; border: 0; text-decoration: underline; }
 :focus-visible { outline: 3px solid #7db4ff; outline-offset: 2px; }
-input:not([type=range]), select { width: 100%; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); border-radius: 7px; padding: 9px 11px; }
+input:not([type=range], [type=checkbox]), select { width: 100%; background: rgba(0, 0, 0, .35); border: 1px solid var(--line); border-radius: 7px; padding: 9px 11px; }
 input::placeholder { color: #9298a3; }
 select option { background: #1b1f27; }
 input[type=range] { width: 100%; accent-color: var(--yellow); }
@@ -68,6 +68,10 @@ label { color: var(--soft); font-size: 14px; }
 #goal-list li { padding: 8px 9px; border-radius: 5px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; }
 #goal-list li span { color: var(--soft); font-size: 13px; white-space: nowrap; }
 #goal-list li:hover, #goal-list li[aria-selected=true] { background: rgba(255, 255, 255, .12); }
+#avoid { border: 0; padding: 0; margin-bottom: 14px; }
+#avoid legend { padding: 0; color: var(--soft); font-size: 14px; }
+#avoid label { display: flex; align-items: center; gap: 9px; padding: 4px 0; color: var(--text); font-size: 15px; cursor: pointer; }
+#avoid input { width: 17px; height: 17px; accent-color: var(--yellow); }
 .choice { display: flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
 .choice button { flex: 1; border: 0; border-radius: 0; background: none; padding: 8px 10px; }
 .choice button:focus-visible { outline-offset: -3px; }

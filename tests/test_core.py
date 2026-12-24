@@ -18,6 +18,7 @@ from geo import bearing, line_length, normalize_angle  # noqa: E402
 from map_loader import _find_reverse, _parse_speed  # noqa: E402
 from navigator import Navigator, find_exits  # noqa: E402
 from pathfinding import ALGORITHMS, edge_cost, find_path, reachable  # noqa: E402
+from road_filter import blocked_edges, groups_in  # noqa: E402
 
 
 def build(nodes, streets):
@@ -202,6 +203,46 @@ class PathfindingTest(unittest.TestCase):
         expected = nx.single_source_dijkstra_path_length(self.graph, (5, 5), cutoff=60, weight=weight)
         actual = reachable(self.graph, (5, 5), 60)
         self.assertEqual(set(actual), set(expected))
+
+
+class RoadFilterTest(unittest.TestCase):
+    """A - B is a motorway, A - X - B a detour. GOAL can only be reached by motorway."""
+    NODES = {"A": (0, 0), "X": (100, 80), "B": (200, 0), "GOAL": (300, 0)}
+
+    def setUp(self):
+        motorway = {"road": "motorway"}
+        self.graph = build(self.NODES, [("A", "B", motorway), ("A", "X"), ("X", "B"),
+                                        ("B", "GOAL", motorway)])
+
+    def nodes(self, start, goal, avoid, algorithm="astar"):
+        blocked = blocked_edges(self.graph, avoid, start, goal)
+        result = find_path(self.graph, start, goal, algorithm, "length", blocked)
+        return [start] + [edge[1] for edge in result.path]
+
+    def test_all_algorithms_avoid(self):
+        for name in ALGORITHMS:
+            with self.subTest(name):
+                self.assertEqual(self.nodes("A", "B", [], name), ["A", "B"])
+                self.assertEqual(self.nodes("A", "B", ["motorways"], name), ["A", "X", "B"])
+
+    def test_only_unavoidable_part_is_released(self):
+        for name in ALGORITHMS:
+            with self.subTest(name):
+                self.assertEqual(self.nodes("A", "GOAL", ["motorways"], name), ["A", "X", "B", "GOAL"])
+
+    def test_type_changes_along_the_street(self):
+        self.graph.edges["A", "X", 0]["highway"] = ["residential", "living_street"]
+        self.assertEqual(self.nodes("A", "X", ["calm"]), ["A", "B", "X"])
+
+    def test_reachability(self):
+        blocked = blocked_edges(self.graph, ["motorways"], "A")
+        self.assertEqual(set(reachable(self.graph, "A", 1000, blocked)), {"A", "X", "B"})
+        # Starting on the motorway, the car may drive to the next exit
+        blocked = blocked_edges(self.graph, ["motorways"], "GOAL")
+        self.assertEqual(set(reachable(self.graph, "GOAL", 1000, blocked)), set(self.NODES))
+
+    def test_groups_of_the_city(self):
+        self.assertEqual(groups_in(self.graph), ["motorways"])
 
 
 class DirectionsTest(unittest.TestCase):

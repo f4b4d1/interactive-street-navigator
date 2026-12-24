@@ -85,6 +85,8 @@ const storageKey = () => `street-navigator:${city.query}:${city.edges.length}`;
 function setUp() {
   document.title = `${city.name} – Street Navigator`;
   setText($('city-name'), city.name);
+  for (const box of $('avoid').querySelectorAll('input')) box.parentElement.hidden = !city.roadGroups.includes(box.value);
+  showAvoid();
 
   drive = new Drive(city, { onEdge: () => { app.arrowsDirty = true; }, onFinish: finishDrive, onDeadEnd: () => toast('Sackgasse, das Auto wendet.') });
   minimap = new Minimap($('minimap'), city);
@@ -312,13 +314,18 @@ function needGoal() {
   if (app.goal === drive.edge.v) throw new Error('Du bist schon am Ziel.');
 }
 
+/** Street types to avoid. Only types that exist in this city are offered. */
+const avoided = () => [...$('avoid').querySelectorAll('label:not([hidden]) input:checked')].map((box) => box.value);
+const showAvoid = () => { $('avoid').hidden = app.tab === 'commands' || !city.roadGroups.length; };
+const unavoidableText = (meters) => (meters > 0 ? `Ganz vermeiden geht hier nicht: ${distanceText(meters)} führen über solche Straßen.` : '');
+
 function searchRoute() {
   return ask($('route-start'), async () => {
     needGoal();
     drive.stop();
     drive.speed = 0;
     const algorithm = $('algorithm').value;
-    const answer = await api('route', { start: drive.edge.v, goal: app.goal, algorithm, profile: chosen('profile') });
+    const answer = await api('route', { start: drive.edge.v, goal: app.goal, algorithm, profile: chosen('profile'), avoid: avoided() });
     clearRoute();
     app.reach = null;
     app.plan = answer;
@@ -338,6 +345,7 @@ function showRoute() {
   const fact = (value, label) => `<div><strong>${value}</strong>${label}</div>`;
   $('route-facts').innerHTML = fact(distanceText(plan.meters), 'Strecke') + fact(`${Math.max(1, Math.round(plan.seconds / 60))} min`, 'Fahrzeit')
     + fact(`${german(plan.ascent)} m`, 'bergauf') + fact(german(plan.steps), 'Kreuzungen untersucht');
+  setText($('route-note'), unavoidableText(plan.unavoidable));
   const profile = heightProfile(plan.profile);
   $('route-profile').innerHTML = profile.svg;
   $('route-profile').setAttribute('aria-label', `Höhenprofil. ${profile.text}`);
@@ -370,7 +378,7 @@ function startRace() {
     needGoal();
     drive.stop();
     drive.speed = 0;
-    const { results } = await api('race', { start: drive.edge.v, goal: app.goal, profile: 'length' });
+    const { results } = await api('race', { start: drive.edge.v, goal: app.goal, profile: 'length', avoid: avoided() });
     endRace();
     clearRoute();
     app.wave = app.reach = null;
@@ -428,7 +436,7 @@ function showVerdict() {
   const saving = Math.round((1 - by.astar.steps / by.dijkstra.steps) * 100), detour = by.greedy.meters - by.dijkstra.meters;
   const greedy = detour > 5 ? `Greedy brauchte nur ${german(by.greedy.steps)} Kreuzungen, fährt dafür aber ${distanceText(detour)} Umweg.`
     : 'Greedy fand hier zufällig auch den kürzesten Weg, garantiert ist das nicht.';
-  setText($('race-verdict'), `A* findet denselben Weg wie Dijkstra und untersucht ${saving} % weniger Kreuzungen. ${greedy}`);
+  setText($('race-verdict'), `A* findet denselben Weg wie Dijkstra und untersucht ${saving} % weniger Kreuzungen. ${greedy} ${unavoidableText(by.dijkstra.unavoidable)}`.trim());
 }
 
 function endRace() {
@@ -444,7 +452,11 @@ function endRace() {
 
 function startReach() {
   return ask($('reach-start'), async () => {
-    const answer = await api('reach', { start: drive.edge.v });
+    let answer, avoid;
+    do {                                            // the selection can change while Python is calculating
+      avoid = avoided();
+      answer = await api('reach', { start: drive.edge.v, avoid });
+    } while (avoid.join() !== avoided().join());
     if (app.tab !== 'reach') return;
     const spans = exploredSpans(answer.edges);
     clearRoute();
@@ -519,6 +531,7 @@ function showTab(name) {
     $(tab.getAttribute('aria-controls')).hidden = !active;
   }
   $('goal-box').hidden = !['route', 'race'].includes(name);
+  if (city) showAvoid();
   if (name === 'reach') startReach();
 }
 
@@ -615,6 +628,7 @@ function listen() {
   $('race-close').onclick = closeRace;
   $('reach-start').onclick = startReach;
   $('reach-time').oninput = updateReach;
+  $('avoid').onchange = () => { if (app.tab === 'reach') startReach(); };
   $('command-form').onsubmit = runCommands;
   $('page-commands').querySelector('.keys').onclick = (event) => {
     const word = event.target.dataset.word, field = $('command-text');

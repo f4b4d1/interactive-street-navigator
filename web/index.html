@@ -44,6 +44,12 @@
         <input id="goal" placeholder="Straße suchen oder Karte anklicken" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="goal-list">
         <ul id="goal-list" role="listbox" hidden></ul>
       </div>
+      <fieldset id="avoid" hidden>
+        <legend>Vermeiden</legend>
+        <label hidden><input type="checkbox" value="motorways">Autobahnen und Schnellstraßen</label>
+        <label hidden><input type="checkbox" value="calm">Spielstraßen</label>
+        <label hidden><input type="checkbox" value="tracks">Feld- und Waldwege</label>
+      </fieldset>
 
       <section role="tabpanel" id="page-route" aria-labelledby="tab-route">
         <div class="choice" id="profile" role="radiogroup" aria-label="Routenprofil">
@@ -62,6 +68,7 @@
         <button id="route-start" class="primary wide">Route suchen</button>
         <div id="route-result" hidden>
           <div class="facts" id="route-facts"></div>
+          <p id="route-note" class="note"></p>
           <figure><svg id="route-profile" viewBox="0 0 300 64" preserveAspectRatio="none" role="img"></svg><figcaption id="route-heights"></figcaption></figure>
           <div class="row"><button id="route-drive" class="primary">Losfahren</button><button id="route-clear">Route löschen</button></div>
           <ol id="route-steps"></ol>

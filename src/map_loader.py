@@ -37,7 +37,7 @@ DEFAULT_SPEED = {
     "motorway": 120, "motorway_link": 60, "trunk": 100, "trunk_link": 50,
     "primary": 50, "primary_link": 50, "secondary": 50, "secondary_link": 50,
     "tertiary": 50, "tertiary_link": 50, "unclassified": 50,
-    "residential": 30, "living_street": 7, "busway": 30,
+    "residential": 30, "living_street": 7, "busway": 30, "track": 20,
 }
 
 
