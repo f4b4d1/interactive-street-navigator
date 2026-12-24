@@ -1,13 +1,13 @@
 """
-GEO MODUL
-=========
-Kleine Geometrie-Helfer, die alle anderen Module benutzen.
+GEO MODULE
+==========
+Small geometry helpers used by all other modules.
 
-WARUM METER STATT GRAD?
-    Ein Längengrad ist in Solingen nur ca. 70 km breit, ein Breitengrad aber
-    111 km. Rechnet man direkt mit GPS-Graden, sind alle Winkel verzerrt.
-    Deshalb rechnen wir einmal in ein lokales Meter-System um:
-        x = Meter nach Osten, y = Meter nach Norden (vom Kartenmittelpunkt aus)
+WHY METRES INSTEAD OF DEGREES?
+    In Bamberg one degree of longitude is only about 72 km wide, while one
+    degree of latitude is 111 km. Calculating directly in GPS degrees distorts
+    every angle. That is why we convert once into a local metric system:
+        x = metres to the east, y = metres to the north (from the map centre)
 """
 
 import math
@@ -18,7 +18,7 @@ EARTH_RADIUS_M = 6_371_009
 
 
 class Projection:
-    """Rechnet GPS-Koordinaten in lokale Meter um (und zurück)."""
+    """Converts GPS coordinates to local metres (and back)."""
 
     def __init__(self, lat0, lon0):
         self.lat0 = lat0
@@ -27,31 +27,31 @@ class Projection:
         self._m_per_deg_lon = self._m_per_deg_lat * math.cos(math.radians(lat0))
 
     def to_xy(self, lon, lat):
-        """Grad -> Meter. Funktioniert mit einzelnen Zahlen und mit numpy-Arrays."""
+        """Degrees -> metres. Works with single numbers and with numpy arrays."""
         return (lon - self.lon0) * self._m_per_deg_lon, (lat - self.lat0) * self._m_per_deg_lat
 
     def to_lonlat(self, x, y):
-        """Meter -> Grad."""
+        """Metres -> degrees."""
         return x / self._m_per_deg_lon + self.lon0, y / self._m_per_deg_lat + self.lat0
 
 
 def bearing(x1, y1, x2, y2):
-    """Kompass-Richtung von Punkt 1 zu Punkt 2 (0° = Nord, 90° = Ost)."""
+    """Compass direction from point 1 to point 2 (0° = north, 90° = east)."""
     return math.degrees(math.atan2(x2 - x1, y2 - y1)) % 360
 
 
 def normalize_angle(angle):
     """
-    Bringt einen Winkel in den Bereich -180° bis +180°.
-    Negativ = links, positiv = rechts. Beispiel: 350° -> -10°
+    Brings an angle into the range -180° to +180°.
+    Negative = left, positive = right. Example: 350° -> -10°
     """
     return (angle + 180) % 360 - 180
 
 
 def point_along(coords, distance):
     """
-    Punkt, der `distance` Meter nach dem Anfang einer Linie liegt.
-    Ist die Linie kürzer, kommt ihr Endpunkt zurück.
+    Point that lies `distance` metres after the start of a line.
+    If the line is shorter, its end point is returned.
     """
     for (x1, y1), (x2, y2) in zip(coords, coords[1:]):
         segment = math.hypot(x2 - x1, y2 - y1)
@@ -63,6 +63,6 @@ def point_along(coords, distance):
 
 
 def line_length(coords):
-    """Länge einer Linie in Metern."""
+    """Length of a line in metres."""
     points = np.asarray(coords, dtype=float)
     return float(np.hypot(*np.diff(points, axis=0).T).sum())

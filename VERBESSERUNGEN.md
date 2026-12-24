@@ -24,7 +24,7 @@ else:
 ```
 Schritt 1/3: Kartendaten laden...
 ------------------------------------------------------------
- Lade Karte für: Solingen, Germany
+ Lade Karte für: Bamberg, Germany
  Pruefe lokalen Cache (data)...
 OK: Karte aus Cache geladen!
 ```

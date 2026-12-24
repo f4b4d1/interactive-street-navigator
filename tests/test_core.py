@@ -1,6 +1,6 @@
 """
-Tests für Navigation, Kommandos und Wegsuche.
-Start:  python -m unittest discover tests
+Tests for navigation, commands and pathfinding.
+Run:  python -m unittest discover tests
 """
 
 import random
@@ -21,7 +21,7 @@ from pathfinding import ALGORITHMS, edge_cost, find_path, reachable  # noqa: E40
 
 
 def build(nodes, streets):
-    """Kleine Testkarte. streets: (von, nach, {Extras}), Extras: oneway, via, name, ..."""
+    """Small test map. streets: (from, to, {extras}), extras: oneway, via, name, ..."""
     graph = nx.MultiDiGraph()
     for name, (x, y) in nodes.items():
         graph.add_node(name, px=x, py=y, x=x, y=y)
@@ -41,7 +41,7 @@ def build(nodes, streets):
 
 
 #        N
-#    W - C - E      plus zwei Straßen nach links: W und NW
+#    W - C - E      plus two streets to the left: W and NW
 #        S
 CROSS = {"C": (0, 0), "N": (0, 100), "E": (100, 0), "S": (0, -100), "W": (-100, 0), "NW": (-80, 60)}
 
@@ -53,7 +53,7 @@ class NavigationTest(unittest.TestCase):
         self.nav.drive(("S", "C", 0))
 
     def test_no_exit_is_lost(self):
-        """Der alte Navigator hat bei zwei Straßen nach links eine verschluckt."""
+        """With two streets to the left, the old navigator swallowed one of them."""
         exits = self.nav.get_exits()
         self.assertEqual({e.target for e in exits}, {"N", "E", "S", "W", "NW"})
         self.assertEqual([e.target for e in exits if e.direction == "left"], ["W", "NW"])
@@ -74,7 +74,7 @@ class NavigationTest(unittest.TestCase):
         self.assertEqual(self.nav.current_node, "E")
 
     def test_curved_street_uses_its_real_beginning(self):
-        """Die Straße beginnt links, ihr Ende liegt aber rechts."""
+        """The street starts on the left, but its end lies on the right."""
         nodes = {"S": (0, -100), "C": (0, 0), "N": (0, 100), "X": (100, 20)}
         graph = build(nodes, [("S", "C"), ("C", "N"),
                               ("C", "X", {"via": [(-40, 0), (-40, 150), (100, 150)]})])
@@ -144,7 +144,7 @@ class CommandTest(unittest.TestCase):
 class PathfindingTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        """Zufälliges Straßennetz mit Einbahnstraßen, Umwegen und Steigungen."""
+        """Random street network with one-way streets, detours and climbs."""
         rng = random.Random(7)
         size = 14
         nodes = {(i, j): (i * 100 + rng.uniform(-30, 30), j * 100 + rng.uniform(-30, 30))

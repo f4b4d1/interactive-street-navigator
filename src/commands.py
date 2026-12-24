@@ -1,15 +1,16 @@
 """
-KOMMANDO MODUL (Phase 3 und 4)
-==============================
-Fährt eine Folge von Anweisungen ab, so wie ein Beifahrer sie geben würde:
+COMMAND MODULE (phases 3 and 4)
+===============================
+Drives a sequence of instructions the way a passenger would give them.
+The commands themselves are German:
 
-    "links, rechts, 2x geradeaus, wenden"
+    "links, rechts, 2x geradeaus, wenden"  (left, right, 2x straight, turn around)
 
-REGELN:
-- Kurven und Stellen ohne echte Wahl fährt das Auto von selbst weiter.
-- "links" heißt: die nächste Möglichkeit, links abzubiegen.
-- "geradeaus" heißt: über die nächste echte Kreuzung geradeaus fahren.
-- In einer Sackgasse wird automatisch gewendet.
+RULES:
+- The car follows bends and places without a real choice on its own.
+- "links" (left) means: the next opportunity to turn left.
+- "geradeaus" (straight) means: go straight across the next real junction.
+- In a dead end the car turns around automatically.
 """
 
 import re
@@ -30,7 +31,7 @@ MAX_EDGES_PER_COMMAND = 150
 
 
 class CommandError(ValueError):
-    """Die Eingabe ist unverständlich."""
+    """The input cannot be understood."""
 
 
 def parse_commands(text):
@@ -46,7 +47,7 @@ def parse_commands(text):
         if token not in WORD_TO_DIRECTION:
             raise CommandError(f"„{token}“ verstehe ich nicht. "
                                "Möglich sind: links, rechts, geradeaus, wenden.")
-        # Vor dem Vervielfältigen prüfen, damit "999999999x links" nicht den Speicher füllt
+        # Check before multiplying, so that "999999999x links" does not fill up the memory
         count = 1 if repeat is None else repeat
         if len(commands) + count > MAX_COMMANDS:
             raise CommandError(f"Höchstens {MAX_COMMANDS} Kommandos auf einmal.")
@@ -61,10 +62,10 @@ def parse_commands(text):
 
 def run_commands(navigator, commands):
     """
-    Führt Kommandos aus. Die gefahrenen Kanten stehen danach in navigator.path.
+    Executes commands. Afterwards navigator.path holds the edges driven.
 
-    RÜCKGABE:
-        (ausgeführte Kommandos, Meldung) - die Meldung ist None, wenn alles klappt
+    RETURNS:
+        (executed commands, message) - the message is None if everything worked
     """
     for done, command in enumerate(commands):
         if not _run_single(navigator, command):
@@ -79,12 +80,12 @@ def _run_single(navigator, command):
 
     for _ in range(MAX_EDGES_PER_COMMAND):
         exits = navigator.get_exits()
-        if is_dead_end(exits):                       # Phase 4: Sackgasse -> wenden
+        if is_dead_end(exits):                       # Phase 4: dead end -> turn around
             navigator.drive(exits[0].edge)
             continue
 
         options = [e for e in exits if e.direction != "back"]
-        if len(options) == 1:                        # keine echte Wahl
+        if len(options) == 1:                        # no real choice
             chosen = options[0]
             navigator.drive(chosen.edge)
             if command == chosen.direction and command != "straight":
@@ -93,6 +94,6 @@ def _run_single(navigator, command):
 
         if navigator.move(command):
             return True
-        if not navigator.move("straight"):           # z.B. T-Kreuzung ohne "links"
+        if not navigator.move("straight"):           # e.g. a T-junction without a left turn
             return False
     return False

@@ -1,17 +1,17 @@
-// Alle Shader. Gerechnet wird in linearem HDR-Licht, erst COMPOSITE macht daraus Bildschirmfarben.
-// Achsen: x = Osten, y = Höhe, z = Süden (alles in Metern).
+// All shaders. Calculations use linear HDR light, only COMPOSITE turns it into screen colours.
+// Axes: x = east, y = height, z = south (all in metres).
 
 const LIGHT = `
 uniform vec3 uEye, uSunDir, uSunColor, uSkyColor, uGroundColor, uFogColor;
 uniform float uFog, uNight, uShadowOn;
-uniform vec4 uLamp;      // Position der Scheinwerfer, w = Helligkeit
+uniform vec4 uLamp;      // position of the headlights, w = brightness
 uniform vec3 uLampDir;
 uniform mat4 uShadowMatrix;
 uniform sampler2DShadow uShadow;
 uniform sampler2D uNoise;
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float noise(vec2 p) {                     // weiches Rauschen aus einer Textur, das ist viel billiger als Rechnen
+float noise(vec2 p) {                     // soft noise from a texture, which is much cheaper than computing it
   vec2 i = floor(p), f = fract(p);
   return textureLod(uNoise, (i + f * f * (3. - 2. * f) + .5) / 256., 0.).r;
 }
@@ -71,7 +71,7 @@ void main() {
   color *= .82 + .36 * fine;
   vec3 n = normalize(vNormal);
   vec3 lit = lightUp(color, vPos, n);
-  // Nachts streut Stadtlicht auf den Boden zwischen den Häusern
+  // At night, city light scatters onto the ground between the houses
   lit += uNight * vec3(.020, .014, .009) * (1. - max(land.r, max(land.g, land.b)));
   if (land.b > .01) {
     vec3 view = normalize(vPos - uEye);
@@ -86,14 +86,14 @@ void main() {
 
 export const ROAD_VS = `
 layout(location=0) in vec3 aCenter; layout(location=1) in vec3 aSide;
-layout(location=2) in vec4 aData;   // quer (-1..1), Meter ab Anfang, Gesamtlänge, Rang 0..4 (negativ = Kreuzung)
-layout(location=3) in float aHalf;  // halbe Straßenbreite
+layout(location=2) in vec4 aData;   // across (-1..1), metres from start, total length, rank 0..4 (negative = junction)
+layout(location=3) in float aHalf;  // half the street width
 uniform mat4 uViewProj; uniform vec3 uEye;
 out vec3 vPos; out vec4 vData; out float vHalf;
 void main() {
   float d = distance(aCenter, uEye);
   float rank = abs(aData.w);
-  // Aus der Ferne nie dünner als etwa ein Pixel
+  // From far away never thinner than about one pixel
   vPos = aCenter + aSide * max(aHalf, d * (.00035 + .00022 * rank));
   vData = aData; vHalf = aHalf;
   vec3 lifted = mix(vPos, uEye, min(.004, .6 / d) + .002);
@@ -112,7 +112,7 @@ void main() {
     float toEnd = min(along, vData.z - along);
     float aa = max(fwidth(across), .02);
     float paint = 0.;
-    // Bordstein und gestrichelte Mittellinie
+    // Kerb and dashed centre line
     float curb = smoothstep(vHalf - .42 - aa, vHalf - .42, abs(across));
     color = mix(color, vec3(.34, .335, .32), curb * detail * step(2., toEnd));
     if (rank >= 1. && toEnd > 9.) {
@@ -120,7 +120,7 @@ void main() {
       paint = (1. - smoothstep(.07, .07 + aa, abs(across))) * dash;
     }
     color = mix(color, vec3(.75), paint * detail * .85);
-    // Laternen alle 34 m, abwechselnd links und rechts
+    // Street lamps every 34 m, alternating left and right
     float cell = along / 34., id = floor(cell);
     float x = (fract(cell) - .5) * 34., y = across - (mod(id, 2.) * 2. - 1.) * vHalf;
     float pool = exp(-(x * x + y * y) / 60.);
@@ -147,7 +147,7 @@ in vec3 vPos, vColor; flat in vec3 vNormal; in vec2 vCell; flat in float vSeed; 
 void main() {
   vec3 n = normalize(vNormal), color = vColor, glow = vec3(0);
   float d = distance(vPos, uEye);
-  bool wall = vCell.y > 0.;             // Dächer haben keine Fensterzellen
+  bool wall = vCell.y > 0.;             // Roofs have no window cells
   float height = vCell.y - 1.;
   if (wall) {
     color *= mix(.72, 1., smoothstep(-.1, .5, height));
@@ -171,7 +171,7 @@ void main() {
       vec3 warm = mix(vec3(1., .58, .22), vec3(1., .82, .56), hash(id.yx + vSeed * 13.));
       glow += uNight * pane * lamp * warm * (.7 + 1.1 * hash(id * 3.1 + vSeed));
     }
-    // Widerschein der Straßenlaternen am Erdgeschoss
+    // Glow of the street lamps on the ground floor
     glow += uNight * color * vec3(1., .62, .3) * .55 * exp(-max(height, 0.) * 1.1);
   } else {
     color *= .85 + .3 * mix(noise(vPos.xz * 3.), .5, smoothstep(60., 200., d));
@@ -179,10 +179,10 @@ void main() {
   outColor = vec4(withFog(lightUp(color, vPos, n) + glow, vPos), 1.);
 }`;
 
-// Bäume und Laternen: ein Modell, viele Kopien
+// Trees and street lamps: one model, many copies
 export const PROP_VS = `
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNormal; layout(location=2) in vec4 aColor;
-layout(location=3) in vec4 aPlace;  // x, Höhe, z, Größe
+layout(location=3) in vec4 aPlace;  // x, height, z, size
 layout(location=4) in float aTurn;
 uniform mat4 uViewProj; uniform vec3 uEye; uniform float uRange, uTime;
 out vec3 vPos, vNormal; out vec4 vColor;
@@ -221,7 +221,7 @@ void main() {
   vec3 n = normalize(vNormal), view = normalize(vPos - uEye), r = reflect(view, n);
   vec3 color = lightUp(vColor.rgb, vPos, n);
   float fresnel = .04 + .5 * pow(1. - max(dot(n, -view), 0.), 4.);
-  if (vColor.a < .3) {                    // Lack und Glas spiegeln den Himmel
+  if (vColor.a < .3) {                    // Paint and glass reflect the sky
     color += mix(uGroundColor, uFogColor, smoothstep(-.1, .4, r.y)) * fresnel;
     color += uSunColor * pow(max(dot(r, uSunDir), 0.), 90.) * 1.5 * uShadowOn;
     color += uNight * vec3(1., .6, .3) * .05 * max(n.y, 0.);
@@ -233,7 +233,7 @@ void main() {
 
 export const DEPTH_FS = `out vec4 outColor; void main() { outColor = vec4(1); }`;
 
-// Leuchtende Bänder auf den Straßen: Suchwelle, Reichweite, Route und Abbiegepfeile
+// Glowing ribbons on the streets: search wave, reachability, route and turn arrows
 export const GLOW_VS = `
 layout(location=0) in vec3 aCenter; layout(location=1) in vec3 aSide; layout(location=2) in vec2 aData;
 layout(location=3) in float aValue;
@@ -250,25 +250,25 @@ export const GLOW_FS = `
 in float vAcross, vAlong, vValue; in vec3 vPos;
 uniform int uMode; uniform float uFrom, uLimit, uSpan, uTime, uAlpha; uniform vec3 uColor; uniform vec3 uEye;
 out vec4 outColor;
-vec3 band(float t) {                       // nah = hellgrün, fern = violett
+vec3 band(float t) {                       // near = light green, far = violet
   vec3 a = vec3(.35, 1., .45), b = vec3(1., .85, .15), c = vec3(1., .28, .12), e = vec3(.62, .15, .9);
   return t < .33 ? mix(a, b, t * 3.) : t < .66 ? mix(b, c, (t - .33) * 3.) : mix(c, e, (t - .66) * 3.);
 }
 void main() {
   float core = 1. - smoothstep(.25, 1., abs(vAcross));
   vec3 color; float alpha;
-  if (uMode == 0) {                        // Suchwelle
+  if (uMode == 0) {                        // search wave
     if (vValue < 0. || vValue > uLimit) discard;
     float age = (uLimit - vValue) / uSpan;
     float front = exp(-age * 26.);
     color = mix(uColor, vec3(1), front * .75) * (.55 + 3.2 * front);
     alpha = core * (.38 + .62 * front);
-  } else if (uMode == 1) {                 // Reichweite
+  } else if (uMode == 1) {                 // reachability
     if (vValue < 0. || vValue > uLimit) discard;
     float edge = smoothstep(uLimit * .04 + 4., 0., uLimit - vValue);
     color = band(vValue / uSpan) * (.9 + 2. * edge);
     alpha = core * .85;
-  } else {                                 // Route mit wandernden Pfeilen
+  } else {                                 // route with moving arrows
     if (vAlong > uLimit || vAlong < uFrom) discard;
     float d = distance(vPos, uEye);
     float chevron = fract((vAlong + abs(vAcross) * 2.6) / 9. - uTime * .9);
@@ -296,7 +296,7 @@ export const SKY_FS = `
 in vec2 vUv; uniform mat4 uInverse; uniform vec3 uEye, uSunDir, uSunColor, uZenith, uFogColor;
 uniform float uNight, uTime; uniform sampler2D uNoise; out vec4 outColor;
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float noise(vec2 p) {                     // weiches Rauschen aus einer Textur, das ist viel billiger als Rechnen
+float noise(vec2 p) {                     // soft noise from a texture, which is much cheaper than computing it
   vec2 i = floor(p), f = fract(p);
   return textureLod(uNoise, (i + f * f * (3. - 2. * f) + .5) / 256., 0.).r;
 }

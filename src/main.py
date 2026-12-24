@@ -1,15 +1,15 @@
 """
-HAUPTPROGRAMM
-=============
-⭐ HIER BEGINNT ALLES! ⭐
+MAIN PROGRAM
+============
+⭐ EVERYTHING STARTS HERE! ⭐
 
-    python src/main.py                              3D-Stadt im Browser
-    python src/main.py --city "Remscheid, Germany"  andere Stadt
-    python src/main.py --classic                    2D-Fenster (Phase 1 und 2)
+    python src/main.py                               3D city in the browser
+    python src/main.py --city "Regensburg, Germany"  another city
+    python src/main.py --classic                     2D window (phases 1 and 2)
 
-ABHÄNGIGKEITEN:
+DEPENDENCIES:
     main.py → server.py → city.py, navigator.py, pathfinding.py, commands.py
-    main.py → visualizer.py, interactive_map.py  (nur mit --classic)
+    main.py → visualizer.py, interactive_map.py  (only with --classic)
 """
 
 import argparse
@@ -20,7 +20,7 @@ import config
 
 
 def start_browser_view(city, port, open_browser):
-    """Startet den lokalen Server und öffnet die 3D-Stadt."""
+    """Starts the local server and opens the 3D city."""
     from server import create_server
 
     try:
@@ -44,7 +44,7 @@ def start_browser_view(city, port, open_browser):
 
 
 def start_classic_view(city):
-    """Das ursprüngliche 2D-Fenster mit matplotlib."""
+    """The original 2D window with matplotlib."""
     from map_loader import load_map
 
     config.CITY_NAME = city
@@ -72,13 +72,13 @@ def start_classic_view(city):
 
 
 def main():
-    # Ältere Windows-Terminals können Umlaute und Pfeile sonst nicht ausgeben
+    # Older Windows terminals cannot print umlauts and arrows otherwise
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
 
     parser = argparse.ArgumentParser(description="Fahre durch echte Städte aus OpenStreetMap.")
-    parser.add_argument("--city", default=config.CITY_NAME, help='zum Beispiel "Bamberg, Germany"')
+    parser.add_argument("--city", default=config.CITY_NAME, help='zum Beispiel "Regensburg, Germany"')
     parser.add_argument("--classic", action="store_true", help="2D-Fenster statt Browser")
     parser.add_argument("--port", type=int, default=config.SERVER_PORT)
     parser.add_argument("--no-browser", action="store_true", help="Browser nicht automatisch öffnen")

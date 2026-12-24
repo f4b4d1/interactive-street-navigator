@@ -1,5 +1,5 @@
-// Das Auto: fährt auf den echten Straßenverläufen und wählt an Kreuzungen eine Ausfahrt.
-// Welche Ausfahrten es gibt und wohin sie zeigen, hat Python berechnet (navigator.py).
+// The car: drives along the real course of the streets and picks an exit at junctions.
+// Python has calculated which exits exist and where they point (navigator.py).
 
 import { angleDelta, clamp, normalize, cross } from './gl.js';
 
@@ -9,8 +9,8 @@ export class Drive {
   constructor(city, { onEdge, onFinish, onDeadEnd }) {
     Object.assign(this, { city, onEdge, onFinish, onDeadEnd });
     this.mode = 'manual';                 // 'manual' | 'route' | 'explore'
-    this.queue = [];                      // geplante Straßen
-    this.pace = 1;                        // Zeitraffer beim automatischen Fahren
+    this.queue = [];                      // planned streets
+    this.pace = 1;                        // time lapse while driving automatically
     this.explored = new Set();
     this.exploredMeters = 0;
     this.meters = 0;
@@ -40,7 +40,7 @@ export class Drive {
     this.onEdge?.(edge);
   }
 
-  /** Im Entdecker-Modus haben unbekannte Straßen Vorrang. */
+  /** In explore mode, unknown streets take priority. */
   chooseUnexplored(ahead) {
     if (!ahead.length) return;
     const fresh = ahead.filter((o) => !this.explored.has(o.edge.street));
@@ -48,7 +48,7 @@ export class Drive {
     this.choice = this.options.indexOf(pool[Math.floor(Math.random() * pool.length)]);
   }
 
-  /** Nächste Ausfahrt weiter links (-1) oder rechts (+1). */
+  /** Next exit further left (-1) or right (+1). */
   steer(step) {
     if (this.mode !== 'manual') return;
     const next = this.options.findIndex((_, i) => i === this.choice + step);
@@ -66,11 +66,11 @@ export class Drive {
     return next ? this.options.find((o) => o.edge === next)?.angle ?? 0 : 0;
   }
 
-  /** Fährt eine Liste von Straßen automatisch ab. */
+  /** Drives a list of streets automatically. */
   follow(edges) {
     this.queue = [...edges];
     this.mode = 'route';
-    if (this.queue[0] && this.queue[0].id === this.edge.reverse) {   // Ziel liegt hinter uns
+    if (this.queue[0] && this.queue[0].id === this.edge.reverse) {   // the goal is behind us
       this.queue.shift();
       this.turnAround();
     }
@@ -97,7 +97,7 @@ export class Drive {
     else if (input.brake) change = BRAKING;
     else if (input.gas) { target = input.boost ? Math.max(limit * 2.5, 38) : Math.max(limit * 1.15, 8); change = input.boost ? 14 : ACCELERATION; }
 
-    // Vor Abzweigungen rechtzeitig abbremsen
+    // Brake in time before turns
     const turn = Math.abs(this.nextAngle), rest = this.edge.length - this.s;
     let corner = turn > 100 ? 4 : turn > 55 ? 7 : turn > 30 ? 11 : 99;
     if (!this.next) corner = 0;
@@ -145,7 +145,7 @@ export class Drive {
     this.onFinish?.();
   }
 
-  /** Punkt vor oder hinter dem Auto, auch über Kreuzungen hinweg. */
+  /** Point ahead of or behind the car, even across junctions. */
   pointAhead(offset) {
     const s = this.s + offset;
     if (s < 0) return this.previous ? this.city.pointOn(this.previous, this.previous.length + s) : this.city.pointOn(this.edge, 0);
@@ -153,10 +153,10 @@ export class Drive {
     return this.city.pointOn(this.edge, s);
   }
 
-  /** Lage des Autos in der 3D-Welt. */
+  /** Pose of the car in the 3D world. */
   pose(dt) {
     const back = this.pointAhead(-3.2), front = this.pointAhead(3.2), middle = this.pointAhead(0);
-    // Gemittelt rundet das die Ecken an Kreuzungen ab
+    // Averaging rounds off the corners at junctions
     const x = (back[0] + front[0] + middle[0]) / 3, y = (back[1] + front[1] + middle[1]) / 3;
     let dx = front[0] - back[0], dy = front[1] - back[1];
     if (Math.hypot(dx, dy) < 0.5) { const [a, b] = [this.city.pointOn(this.edge, 0), this.city.pointOn(this.edge, 2)]; dx = b[0] - a[0]; dy = b[1] - a[1]; }
@@ -164,7 +164,7 @@ export class Drive {
     this.yaw = this.yaw === null ? wanted : this.yaw + angleDelta(this.yaw, wanted) * (1 - Math.exp(-dt * 9 * (this.mode === 'manual' ? 1 : Math.sqrt(this.pace))));
 
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
-    const lane = this.edge.reverse >= 0 ? this.edge.half * 0.48 : 0;       // Rechtsverkehr
+    const lane = this.edge.reverse >= 0 ? this.edge.half * 0.48 : 0;       // right-hand traffic
     this.lane = this.lane === undefined ? lane : this.lane + (lane - this.lane) * (1 - Math.exp(-dt * 3));
     const cx = x + cos * this.lane, cy = y - sin * this.lane;
     const height = (f, r) => this.city.height(cx + sin * f + cos * r, cy + cos * f - sin * r);

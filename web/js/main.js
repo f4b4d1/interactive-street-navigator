@@ -1,4 +1,4 @@
-// Verbindet alles: Laden, Eingaben, Werkzeuge und die Zeichenschleife.
+// Ties everything together: loading, input, tools and the render loop.
 
 import { City, api } from './city.js';
 import { CameraRig, makeCamera } from './camera.js';
@@ -20,7 +20,7 @@ const RACERS = {
   bidirectional: { name: 'Bidirektional', color: '#62b4ff', glow: [0.1, 0.42, 1], hint: 'sucht von Start und Ziel gleichzeitig' },
   greedy: { name: 'Greedy', color: '#ffd04a', glow: [1, 0.62, 0.06], hint: 'läuft stur aufs Ziel zu, der Weg ist oft länger' },
 };
-// Beim Duell ist die Stadt fast dunkel, damit nur die Suche leuchtet
+// During the race the city is almost dark, so that only the search glows
 const RACE_LIGHT = { ...lightAt(0), sun: [0.02, 0.03, 0.05], sky: [0.016, 0.022, 0.04], ground: [0.01, 0.012, 0.018], night: 0.22 };
 const ROUTE_COLOR = [0.05, 0.42, 1.2], GOAL_COLOR = [1.6, 0.16, 0.08], ARROW_COLOR = [0.95, 0.95, 0.9];
 
@@ -31,7 +31,7 @@ const app = {
   arrows: [], time: 0,
 };
 
-// ================================================================ Laden
+// ================================================================ Loading
 
 async function start() {
   try {
@@ -44,7 +44,7 @@ async function start() {
     await renderer.load(city, async (text, part) => {
       if (performance.now() - last < 60) return;
       showLoading(city.name, text, 0.92 + part * 0.08);
-      await wait(0);                                // Browser darf zwischendurch zeichnen
+      await wait(0);                                // let the browser paint in between
       last = performance.now();
     });
     setUp();
@@ -78,7 +78,7 @@ async function loadOtherCity(name) {
   } catch (error) { toast(error.message); setText($('loader-text'), error.message); }
 }
 
-// ================================================================ Aufbau
+// ================================================================ Setup
 
 const storageKey = () => `street-navigator:${city.query}:${city.edges.length}`;
 
@@ -90,7 +90,7 @@ function setUp() {
   minimap = new Minimap($('minimap'), city);
 
   let saved = {};
-  try { saved = JSON.parse(localStorage.getItem(storageKey())) || {}; } catch { /* kein Speicher verfügbar */ }
+  try { saved = JSON.parse(localStorage.getItem(storageKey())) || {}; } catch { /* no storage available */ }
   for (const id of saved.explored || []) if (city.edges[id]) { drive.discover(city.edges[id]); minimap.discover(city.edges[id]); }
   drive.onDiscover = (edge) => { minimap.discover(edge); app.saveSoon = 2; };
   if (city.edges[saved.edge]) drive.place(city.edges[saved.edge], saved.s);
@@ -112,7 +112,7 @@ function setUp() {
   }, 1100);
 }
 
-/** Startpunkt: eine größere Straße dort, wo die meisten Kreuzungen liegen. */
+/** Starting point: a larger street where most of the junctions are. */
 function downtown() {
   const cells = new Map();
   for (const [x, y] of city.nodes) {
@@ -129,10 +129,10 @@ function downtown() {
 function save() {
   try {
     localStorage.setItem(storageKey(), JSON.stringify({ explored: [...drive.explored], edge: drive.edge.id, s: drive.s }));
-  } catch { /* Speicher voll oder gesperrt: dann eben ohne */ }
+  } catch { /* storage full or blocked: then do without it */ }
 }
 
-// ================================================================ Zeichenschleife
+// ================================================================ Render loop
 
 let lastFrame = 0;
 
@@ -175,10 +175,10 @@ function cityView(camera, dt) {
   return { camera, layers, beams };
 }
 
-/** Wie viele Meter der geplanten Route schon hinter dem Auto liegen. */
+/** How many metres of the planned route are already behind the car. */
 const drivenMeters = () => app.route.band.length - drive.queue.reduce((sum, e) => sum + e.length, 0) - (drive.edge.length - drive.s);
 
-/** Pfeile auf der Fahrbahn zeigen die möglichen Ausfahrten der nächsten Kreuzung. */
+/** Arrows on the road show the possible exits of the next junction. */
 function updateArrows() {
   const key = `${drive.edge.id}:${drive.choice}:${drive.next?.id}`;
   if (key === app.arrowKey) return;
@@ -197,7 +197,7 @@ function updateArrows() {
   }
 }
 
-// ================================================================ Anzeigen
+// ================================================================ Displays
 
 let signKey = '';
 function updateHud(car) {
@@ -258,7 +258,7 @@ function toast(text, ms = 3200) {
   toastTimer = setTimeout(() => box.classList.remove('show'), ms);
 }
 
-/** Führt eine Server-Anfrage aus und sperrt solange den Knopf. */
+/** Runs a server request and disables the button in the meantime. */
 async function ask(button, work) {
   if (app.busy) return;
   app.busy = button.disabled = true;
@@ -294,7 +294,7 @@ function setGoal(node, name) {
   clearRoute();
 }
 
-/** Ein Suchergebnis in Leuchtwerte pro Straße umrechnen. */
+/** Converts a search result into glow values per street. */
 function exploredSpans(explored) {
   const spans = new Map();
   for (const [id, from, to] of explored) {
@@ -330,10 +330,10 @@ function searchRoute() {
   });
 }
 
-/** Die Suchwelle ist am Ziel angekommen: Weg und Wegbeschreibung zeigen. */
+/** The search wave has reached the goal: show the route and the directions. */
 function showRoute() {
   const plan = app.plan;
-  // Die Route beginnt am Ende der Straße, auf der das Auto gerade steht
+  // The route begins at the end of the street the car is currently on
   setRoute([drive.edge.id, ...plan.path], plan.directions.map((s, i) => ({ ...s, at: i ? s.at + drive.edge.length : 0 })));
   const fact = (value, label) => `<div><strong>${value}</strong>${label}</div>`;
   $('route-facts').innerHTML = fact(distanceText(plan.meters), 'Strecke') + fact(`${Math.max(1, Math.round(plan.seconds / 60))} min`, 'Fahrzeit')
@@ -363,7 +363,7 @@ function finishDrive() {
   save();
 }
 
-// ================================================================ Duell
+// ================================================================ Race
 
 function startRace() {
   return ask($('race-start'), async () => {
@@ -440,7 +440,7 @@ function endRace() {
   setText($('race-start'), 'Duell starten');
 }
 
-// ================================================================ Reichweite
+// ================================================================ Reachability
 
 function startReach() {
   return ask($('reach-start'), async () => {
@@ -474,7 +474,7 @@ function updateReach() {
   setText($('reach-km'), `${german(meters / 1000)} km (${german(meters / city.totalMeters * 100)} %)`);
 }
 
-// ================================================================ Kommandos
+// ================================================================ Commands
 
 function runCommands(event) {
   event.preventDefault();
@@ -492,7 +492,7 @@ function runCommands(event) {
   });
 }
 
-// ================================================================ Eingaben
+// ================================================================ Input
 
 function clickScene(clientX, clientY) {
   if (app.race) return;
@@ -560,7 +560,7 @@ function press(action, down) {
     if (down && !input[action]) {
       if (drive.mode !== 'manual') { drive.stop(); toast('Du fährst jetzt selbst'); }
       if (rig.mode === 'map' && !app.race) rig.setMode('follow');
-      // Aus dem Stand rückwärts heißt wenden, wie im ursprünglichen Programm
+      // Reversing from a standstill means turning around, as in the original program
       if (action === 'brake' && drive.speed < 0.5) toast(drive.turnAround() ? 'Gewendet' : 'In einer Einbahnstraße kannst du nicht wenden.');
     }
     input[action] = down;
@@ -640,7 +640,7 @@ function listen() {
     drive.place(app.spot.edge, app.spot.s);
     if (app.tab === 'reach') startReach(); else rig.setMode('follow', 'chase');
   };
-  // Nach einem Klick soll die Tastatur wieder das Auto steuern
+  // After a click, the keyboard should control the car again
   $('scene').tabIndex = -1;
   $('scene').addEventListener('pointerdown', () => $('scene').focus({ preventScroll: true }));
   $('corner').addEventListener('pointerup', () => setTimeout(() => $('scene').focus({ preventScroll: true })));
@@ -693,7 +693,7 @@ function listenGoal() {
   });
 }
 
-// Zum Ausprobieren in der Browser-Konsole: navigator3d.drive, navigator3d.app ...
+// For experimenting in the browser console: navigator3d.drive, navigator3d.app ...
 window.navigator3d = { app, input, get drive() { return drive; }, get rig() { return rig; }, get city() { return city; }, get renderer() { return renderer; }, setHour };
 
 $('scene').addEventListener('webglcontextlost', (event) => { event.preventDefault(); toast('Die Grafikkarte hat die Ansicht beendet. Lade die Seite neu.', 60000); });

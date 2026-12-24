@@ -1,9 +1,9 @@
-// Kleine WebGL2- und Matrix-Helfer. Matrizen sind spaltenweise wie in OpenGL.
+// Small WebGL2 and matrix helpers. Matrices are column-major as in OpenGL.
 
 export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-/** Kürzester Weg von Winkel a nach b (Bogenmaß). */
+/** Shortest way from angle a to b (radians). */
 export const angleDelta = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 export function perspective(fovY, aspect, near, far) {
@@ -65,7 +65,7 @@ export function project(m, p) {
     (m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]) / w, w];
 }
 
-/** Die sechs Ebenen des Sichtfelds, um unsichtbare Stadtteile zu überspringen. */
+/** The six planes of the view frustum, used to skip invisible parts of the city. */
 export function frustum(m) {
   const planes = [];
   for (let i = 0; i < 3; i++) for (const s of [1, -1]) {
@@ -105,7 +105,7 @@ export class Program {
 
   use() { this.gl.useProgram(this.handle); return this; }
 
-  /** Setzt Uniforms passend zu ihrem Typ. Unbenutzte Namen werden ignoriert. */
+  /** Sets uniforms according to their type. Unused names are ignored. */
   set(values) {
     const gl = this.gl;
     for (const name in values) {
@@ -133,8 +133,8 @@ export function buffer(gl, data, target = gl.ARRAY_BUFFER, usage = gl.STATIC_DRA
 }
 
 /**
- * Baut ein Vertex-Array.
- * parts: [{ data | buffer, stride, divisor, attributes: [[Ort, Anzahl, Typ, Offset, normalisiert]] }]
+ * Builds a vertex array.
+ * parts: [{ data | buffer, stride, divisor, attributes: [[location, size, type, offset, normalized]] }]
  */
 export function vertexArray(gl, parts, indices) {
   const vao = gl.createVertexArray();

@@ -1,8 +1,8 @@
 """
-WEGBESCHREIBUNG
-===============
-Macht aus einer Liste von Kanten Anweisungen wie:
-    "Links abbiegen auf Wuppertaler Straße" (in 350 m)
+DIRECTIONS
+==========
+Turns a list of edges into (German) instructions such as:
+    "Links abbiegen auf Nürnberger Straße" (in 350 m)
 """
 
 from geo import normalize_angle
@@ -11,12 +11,12 @@ from navigator import arrival_heading, departure_heading, find_exits
 
 def describe_route(graph, path):
     """
-    RÜCKGABE: Liste von Schritten
-        text      Anweisung
+    RETURNS: list of steps
+        text      instruction
         icon      'start', 'left', 'slight-left', 'right', 'slight-right',
-                  'straight', 'back', 'roundabout' oder 'goal'
-        at        Meter ab Start, bei denen die Anweisung gilt
-        street    Straße nach der Anweisung
+                  'straight', 'back', 'roundabout' or 'goal'
+        at        metres from the start at which the instruction applies
+        street    street after the instruction
     """
     if not path:
         return []
@@ -52,7 +52,7 @@ def describe_route(graph, path):
 
 
 def _turn(graph, before, after, data_before, data_after):
-    """Anweisung für eine Kreuzung oder None, wenn es einfach weitergeht."""
+    """Instruction for a junction, or None if the road simply continues."""
     if data_before["reverse"] == after:
         return "Wenden", "back"
 
@@ -61,7 +61,7 @@ def _turn(graph, before, after, data_before, data_after):
     angle = normalize_angle(departure_heading(data_after) - arrival_heading(data_before))
     same_street = data_before["street"] == data_after["street"]
 
-    # Ohne Alternative oder wenn die Straße nur leicht weiterläuft: nichts sagen
+    # No alternative, or the street only bends slightly: say nothing
     if len(choices) <= 1 or (same_street and abs(angle) < 50):
         return None
     side = "Links" if angle < 0 else "Rechts"
@@ -88,7 +88,7 @@ def _is_roundabout(data):
 
 
 def _count_exits(graph, ring):
-    """Zählt, an wie vielen Ausfahrten man vorbeikommt (die genommene zählt mit)."""
+    """Counts how many exits are passed (including the one taken)."""
     count = 0
     for edge in ring:
         if any(not _is_roundabout(d) for *_, d in graph.out_edges(edge[1], data=True)):

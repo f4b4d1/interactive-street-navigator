@@ -1,12 +1,12 @@
-// Baut die 3D-Modelle: Gelände, Straßen, Gebäude, Bäume, Laternen und das Auto.
-// Karten-Koordinaten (x = Osten, y = Norden) werden zu Welt-Koordinaten (x, Höhe, -y).
+// Builds the 3D models: terrain, streets, buildings, trees, street lamps and the car.
+// Map coordinates (x = east, y = north) become world coordinates (x, height, -y).
 
 import { vertexArray, buffer, cross, normalize, sub } from './gl.js';
 
-const CHUNK = 1000;                      // Kantenlänge eines Stadtteils in Metern
+const CHUNK = 1000;                      // edge length of a city chunk in metres
 const random = (seed) => { const v = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 
-// ---------------------------------------------------------------- Gelände
+// ---------------------------------------------------------------- Terrain
 
 export function buildTerrain(gl, city) {
   const { rows, cols, cell, x0, y0 } = city.grid, h = city.heights;
@@ -17,7 +17,7 @@ export function buildTerrain(gl, city) {
     const dy = (h[Math.min(r + 1, rows - 1) * cols + c] - h[Math.max(r - 1, 0) * cols + c]) / (2 * cell);
     data.set([x0 + c * cell, h[i], -(y0 + r * cell), ...normalize([-dx, 1, dy])], o);
   }
-  // Kacheln aus 32 x 32 Feldern, damit nur sichtbares Gelände gezeichnet wird
+  // Tiles of 32 x 32 cells, so that only visible terrain is drawn
   const index = new Uint32Array((rows - 1) * (cols - 1) * 6), chunks = [], size = 32;
   let o = 0;
   for (let r0 = 0; r0 < rows - 1; r0 += size) for (let c0 = 0; c0 < cols - 1; c0 += size) {
@@ -36,11 +36,11 @@ export function buildTerrain(gl, city) {
   };
 }
 
-// ---------------------------------------------------------------- Straßen
+// ---------------------------------------------------------------- Streets
 
 const ROAD_FLOATS = 11;
 
-/** Tastet eine Linie alle `spacing` Meter ab, die Eckpunkte bleiben erhalten. */
+/** Samples a line every `spacing` metres, the corner points are kept. */
 function resample(coords, spacing) {
   const out = [];
   let along = 0;
@@ -55,7 +55,7 @@ function resample(coords, spacing) {
   return out;
 }
 
-/** Hängt ein Band entlang einer Linie an. Liefert Meter ab Anfang pro Eckpunkt. */
+/** Appends a ribbon along a line. Returns the metres from the start for each vertex. */
 function addRibbon(city, coords, half, rank, vertices, indices, offset = 0) {
   const points = resample(coords, 11);
   if (points.length < 2) return [];
@@ -68,8 +68,8 @@ function addRibbon(city, coords, half, rank, vertices, indices, offset = 0) {
     if (i > 0) { nx += (y - ay) / inLength; ny -= (x - ax) / inLength; }
     if (i < points.length - 1) { nx += (by - y) / outLength; ny -= (bx - x) / outLength; }
     const size = Math.hypot(nx, ny) || 1;
-    nx /= size; ny /= size;                          // zeigt nach rechts
-    // In Kurven außen etwas breiter, damit das Band nicht einschnürt
+    nx /= size; ny /= size;                          // points to the right
+    // Slightly wider on the outside of bends, so that the ribbon does not pinch
     const miter = i > 0 && i < points.length - 1 ? Math.min(2 / size, 1.5) : 1;
     const px = x + nx * offset, py = y + ny * offset, here = city.height(px, py);
     for (const side of [-1, 1]) {
@@ -84,8 +84,8 @@ function addRibbon(city, coords, half, rank, vertices, indices, offset = 0) {
 
 export function buildRoads(gl, city) {
   const vertices = [], indices = [];
-  const owner = [];                                   // pro Eckpunkt: [Straße, Anteil 0..1]
-  // Nach Stadtteilen sortiert, damit nur sichtbare Straßen gezeichnet werden
+  const owner = [];                                   // per vertex: [street, fraction 0..1]
+  // Sorted by city chunk, so that only visible streets are drawn
   const cellOf = (edge) => `${Math.floor(edge.coords[0] / CHUNK)},${Math.floor(edge.coords[1] / CHUNK)}`;
   const cells = new Map();
   for (const edge of city.streets) {
@@ -106,7 +106,7 @@ export function buildRoads(gl, city) {
   }
   const ribbonCount = indices.length;
 
-  // Runde Flächen schließen die Lücken an Kreuzungen
+  // Round patches close the gaps at junctions
   const widest = new Map();
   for (const edge of city.streets) for (const node of [edge.u, edge.v]) {
     const [half, rank] = widest.get(node) || [0, 0];
@@ -129,7 +129,7 @@ export function buildRoads(gl, city) {
   return {
     vao: vertexArray(gl, [{ buffer: shared, stride, attributes: [[0, 3, F], [1, 3, F, 12], [2, 4, F, 24], [3, 1, F, 40]] }], index),
     chunks, caps: { start: ribbonCount, count: index.length - ribbonCount },
-    /** Leuchtschicht mit einem eigenen, änderbaren Wert pro Straße. */
+    /** Glow layer with its own adjustable value per street. */
     createGlow() {
       const values = new Float32Array(vertexCount).fill(-1);
       const valueBuffer = buffer(gl, values, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW);
@@ -139,7 +139,7 @@ export function buildRoads(gl, city) {
       ], index);
       return {
         vao, count: ribbonCount, chunks,
-        /** spans: Map Straße -> [Wert am Anfang, Wert am Ende] */
+        /** spans: Map street -> [value at the start, value at the end] */
         fill(spans) {
           values.fill(-1);
           for (let i = 0; i < owner.length; i += 2) {
@@ -154,14 +154,14 @@ export function buildRoads(gl, city) {
   };
 }
 
-/** Ein freies Leuchtband (Route oder Abbiegepfeil). lines: Listen flacher Koordinaten. */
+/** A free glowing ribbon (route or turn arrow). lines: lists of flat coordinates. */
 export function buildBand(gl, city, lines, half, offset = 0) {
   const vertices = [], indices = [];
   let start = 0;
   for (const line of lines) {
     const first = vertices.length;
     const alongs = addRibbon(city, line, half, 0, vertices, indices, offset);
-    // Strecke über alle Teilstücke fortlaufend zählen
+    // Count the distance continuously across all pieces
     for (let i = first; i < vertices.length; i += ROAD_FLOATS) vertices[i + 7] += start;
     start += alongs.at(-1) || 0;
   }
@@ -174,14 +174,14 @@ export function buildBand(gl, city, lines, half, offset = 0) {
   };
 }
 
-// ---------------------------------------------------------------- Gebäude
+// ---------------------------------------------------------------- Buildings
 
 const WALLS = [[238, 234, 224], [246, 244, 238], [226, 214, 190], [214, 206, 196], [196, 190, 184],
   [232, 220, 198], [210, 176, 150], [120, 124, 132], [92, 98, 108], [168, 92, 74]];
 const ROOFS = [[150, 78, 58], [132, 66, 52], [112, 62, 52], [84, 80, 84], [70, 72, 80], [96, 84, 78], [142, 92, 70]];
 const STRIDE = 24;
 
-/** Wachsender Speicher für Gebäude-Eckpunkte: Position, Normale, Fensterzelle, Farbe. */
+/** Growing storage for building vertices: position, normal, window cell, colour. */
 class MeshWriter {
   constructor() { this.grow(1 << 12); this.vertices = 0; this.indices = []; }
 
@@ -201,7 +201,7 @@ class MeshWriter {
     return this.vertices++;
   }
 
-  /** Ebene Fläche aus 3 oder 4 Punkten. cells: Fensterzelle pro Ecke (weggelassen = Dach). */
+  /** Flat face of 3 or 4 points. cells: window cell per corner (omitted = roof). */
   face(points, color, seed, cells) {
     const n = normalize(cross(sub(points[1], points[0]), sub(points[2], points[0])));
     const ids = points.map((p, i) => this.vertex(p, n, cells ? cells[i][0] : 0, cells ? cells[i][1] : 0, color, seed));
@@ -210,7 +210,7 @@ class MeshWriter {
   }
 }
 
-/** Zerlegt ein einfaches Polygon (gegen den Uhrzeigersinn) in Dreiecke. */
+/** Splits a simple polygon (counter-clockwise) into triangles. */
 function triangulate(points) {
   const left = points.map((_, i) => i), out = [];
   const area = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
@@ -255,7 +255,7 @@ export async function buildBuildings(gl, city, pause) {
   let done = 0;
   for (const items of cells.values()) {
     const mesh = new MeshWriter(), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-    // Kleine Schuppen und Garagen zuletzt: Aus der Ferne wird dieser Teil weggelassen
+    // Small sheds and garages last: this part is left out when seen from far away
     items.sort((a, b) => (styles[a[0]] === 2) - (styles[b[0]] === 2));
     let bigCount = 0;
     for (const [i, start] of items) {
@@ -277,7 +277,7 @@ export async function buildBuildings(gl, city, pause) {
     done += items.length;
     await pause(done / count);
   }
-  city.buildings = null;                 // Rohdaten werden nicht mehr gebraucht
+  city.buildings = null;                 // The raw data is no longer needed
   return { chunks, total: count };
 }
 
@@ -292,7 +292,7 @@ function addBuilding(mesh, city, outline, wall, roof, style, id) {
     : ROOFS[Math.floor(random(id + 0.5) * ROOFS.length)];
   const at = ([x, y], h) => [x, h, -y];
   const floors = Math.max(1, Math.round((top - base) / 2.9)), floorHeight = (top - base) / floors;
-  const row = (h) => Math.max(1 + (h - base) / floorHeight, 0.02);   // 1 = Erdboden
+  const row = (h) => Math.max(1 + (h - base) / floorHeight, 0.02);   // 1 = ground
 
   for (let i = 0; i < n; i++) {
     const a = outline[i], b = outline[(i + 1) % n];
@@ -304,7 +304,7 @@ function addBuilding(mesh, city, outline, wall, roof, style, id) {
 
   let peak = top;
   if ((roof === 1 || roof === 2) && n === 4) {
-    // Der First liegt über der langen Achse des Hauses
+    // The ridge runs along the long axis of the house
     const longFirst = Math.hypot(outline[1][0] - outline[0][0], outline[1][1] - outline[0][1])
       >= Math.hypot(outline[2][0] - outline[1][0], outline[2][1] - outline[1][1]);
     const [a, b, c, d] = longFirst ? outline : [outline[1], outline[2], outline[3], outline[0]];
@@ -323,7 +323,7 @@ function addBuilding(mesh, city, outline, wall, roof, style, id) {
     } else {
       mesh.face([at(b, top), at(c, top), at(r1, peak)], wallColor, seed, [[0, row(top)], [0, row(top)], [0, row(peak)]]);
       mesh.face([at(d, top), at(a, top), at(r0, peak)], wallColor, seed, [[0, row(top)], [0, row(top)], [0, row(peak)]]);
-      // Dachüberstand: Traufe nach außen und unten, Giebel nach außen
+      // Roof overhang: eaves outwards and downwards, gables outwards
       const l = [(b[0] - a[0]) / length * 0.3, (b[1] - a[1]) / length * 0.3];
       const w = [(c[0] - b[0]) / across * out, (c[1] - b[1]) / across * out];
       const move = (p, s, t) => [p[0] + l[0] * s + w[0] * t, p[1] + l[1] * s + w[1] * t];
@@ -342,9 +342,9 @@ function addBuilding(mesh, city, outline, wall, roof, style, id) {
   return [low, peak + 0.1];
 }
 
-// ---------------------------------------------------------------- Bäume und Laternen
+// ---------------------------------------------------------------- Trees and street lamps
 
-/** Kleine Modelle aus Rotationskörpern: rings = [Radius, Höhe], Farbe pro Körper. */
+/** Small models made of solids of revolution: rings = [radius, height], one colour per solid. */
 function lathe(parts) {
   const data = [];
   for (const { rings, sides, color, flag = 0, wobble = 0 } of parts) {
@@ -394,7 +394,7 @@ export async function buildProps(gl, city, pause) {
   for (const edge of city.streets) {
     for (let k = 0; (k + 0.5) * 34 < edge.length; k++) {
       const s = (k + 0.5) * 34;
-      if (Math.min(s, edge.length - s) < 14) continue;            // nicht mitten in eine Einmündung stellen
+      if (Math.min(s, edge.length - s) < 14) continue;            // do not place it in the middle of a side street
       const [x, y] = city.pointOn(edge, s), [a, b] = city.pointOn(edge, s + 1);
       const l = Math.hypot(a - x, b - y) || 1, side = (k % 2 ? 1 : -1) * (edge.half + 0.7);
       add('lamp', x + (b - y) / l * side, y - (a - x) / l * side, 1, 0);
@@ -403,7 +403,7 @@ export async function buildProps(gl, city, pause) {
   await pause(0.3);
 
   if (city.land) {
-    // Straßen und Häuser werden blau übermalt, dort wachsen keine Bäume
+    // Streets and houses are painted over in blue, no trees grow there
     const w = 2048, scale = w / city.width, h = Math.round(city.depth * scale);
     const canvas = document.createElement('canvas');
     canvas.width = w; canvas.height = h;
@@ -429,7 +429,7 @@ export async function buildProps(gl, city, pause) {
     const pixels = ctx.getImageData(0, 0, w, h).data;
     await pause(0.6);
 
-    // Große Städte bekommen einen größeren Baumabstand, damit die Anzahl beherrschbar bleibt
+    // Large cities get a wider tree spacing, so that the number stays manageable
     const step = Math.max(15, Math.sqrt(city.width * city.depth / 900000)), b = city.bounds;
     let id = 0;
     for (let y = city.grid.y0; y < city.grid.y0 + city.depth; y += step) {
@@ -461,16 +461,16 @@ export async function buildProps(gl, city, pause) {
   }));
 }
 
-// ---------------------------------------------------------------- Auto
+// ---------------------------------------------------------------- Car
 
-/** Kompaktwagen. Vorne ist +x. Alpha der Farbe: 0 Lack, 0.4 matt, 0.6 Rücklicht, 1 Scheinwerfer. */
+/** Compact car. The front is +x. Colour alpha: 0 paint, 0.4 matt, 0.6 tail light, 1 headlight. */
 export function buildCar(gl) {
   const data = [];
   const face = (points, color, alpha) => {
     const n = normalize(cross(sub(points[1], points[0]), sub(points[2], points[0])));
     for (let i = 1; i + 1 < points.length; i++) for (const p of [points[0], points[i], points[i + 1]]) data.push(...p, ...n, ...color, alpha);
   };
-  /** Zieht ein Seitenprofil in die Breite. half(x, y) = halbe Breite an dieser Stelle. */
+  /** Extrudes a side profile across the width. half(x, y) = half the width at this point. */
   const hull = (profile, half, side, edge) => {
     const l = profile.map(([x, y]) => [x, y, -half(x, y)]), r = profile.map(([x, y]) => [x, y, half(x, y)]);
     face(r, side, 0); face([...l].reverse(), side, 0);
@@ -484,7 +484,7 @@ export function buildCar(gl) {
     (x) => 0.9 - Math.max(0, Math.abs(x) - 1.6) * 0.16, paint, () => paint);
   hull([[1.02, 0.93], [0.28, 1.42], [-1.35, 1.44], [-1.95, 0.97]], (x, y) => 0.84 - (y - 0.93) * 0.36, glass,
     (i) => (i === 1 ? paint : glass));
-  // Holme zwischen den Scheiben
+  // Pillars between the windows
   for (const z of [-1, 1]) for (const x of [-0.42, -1.3]) {
     const p = [[x, 0.94, 0.85], [x + 0.09, 0.94, 0.85], [x + 0.09, 1.42, 0.675], [x, 1.42, 0.675]].map(([a, b, c]) => [a, b, c * z]);
     face(z > 0 ? p : p.reverse(), paint, 0);

@@ -1,12 +1,12 @@
-# Kartendaten und Graphen
+# Map data and graphs
 osmnx>=2.0.0
 networkx>=3.0
 
-# Visualisierung
+# Visualisation
 matplotlib>=3.7.0
 geopandas>=1.0.0
 pillow>=10.0
 
-# Mathematik und Datenverarbeitung
+# Maths and data processing
 numpy>=1.24.0
 shapely>=2.0.0

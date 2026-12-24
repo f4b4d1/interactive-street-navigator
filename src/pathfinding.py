@@ -1,21 +1,21 @@
 """
-PATHFINDING MODUL (Phase 6)
-===========================
-Vier Algorithmen suchen denselben Weg - und verraten, wie sie dabei vorgehen.
+PATHFINDING MODULE (phase 6)
+============================
+Four algorithms look for the same route - and reveal how they go about it.
 
-DIE GEMEINSAME IDEE:
-    Alle vier führen eine Warteschlange mit entdeckten Kreuzungen und nehmen
-    immer die mit der kleinsten Priorität heraus. Nur die Priorität ist anders:
+THE SHARED IDEA:
+    All four keep a queue of discovered junctions and always take out the one
+    with the smallest priority. Only the priority differs:
 
-    Dijkstra        bisherige Kosten                 -> breitet sich wie Wasser aus
-    A*              bisherige Kosten + Schätzung     -> strebt Richtung Ziel
-    Greedy          nur die Schätzung                -> schnell, aber oft Umwege
-    Bidirektional   Dijkstra von Start UND Ziel      -> zwei kleine Kreise statt
-                                                        eines großen
+    Dijkstra        cost so far                      -> spreads out like water
+    A*              cost so far + estimate           -> heads towards the goal
+    Greedy          estimate only                    -> fast, but often detours
+    Bidirectional   Dijkstra from start AND goal     -> two small circles instead
+                                                        of one large one
 
-WAS IST DIE "SCHÄTZUNG" (HEURISTIK)?
-    Die Luftlinie zum Ziel. Sie ist nie länger als der echte Weg. Genau
-    deshalb findet A* garantiert den besten Weg.
+WHAT IS THE "ESTIMATE" (HEURISTIC)?
+    The straight-line distance to the goal. It is never longer than the real
+    route. That is exactly why A* is guaranteed to find the best route.
 """
 
 import heapq
@@ -24,7 +24,7 @@ import math
 import time
 from dataclasses import dataclass, field
 
-# Ein Höhenmeter bergauf zählt beim flachen Profil so viel wie 40 m Strecke
+# In the flat profile, one metre of climb counts as much as 40 m of distance
 CLIMB_PENALTY = 40
 
 PROFILES = ("time", "length", "flat")
@@ -33,11 +33,11 @@ PROFILES = ("time", "length", "flat")
 @dataclass
 class SearchResult:
     algorithm: str
-    path: list = field(default_factory=list)      # Kanten vom Start zum Ziel
+    path: list = field(default_factory=list)      # edges from start to goal
     cost: float = math.inf
-    # Kante -> (Schritt, in dem sie entdeckt wurde; Schritt, in dem ihr Ende dran war)
+    # edge -> (step in which it was discovered; step in which its end was examined)
     explored: dict = field(default_factory=dict)
-    steps: int = 0                                # untersuchte Kreuzungen
+    steps: int = 0                                # junctions examined
     milliseconds: float = 0.0
 
     @property
@@ -46,7 +46,7 @@ class SearchResult:
 
 
 def edge_cost(data, profile):
-    """Kosten einer Kante: Fahrzeit, Strecke oder Strecke plus Steigung."""
+    """Cost of an edge: travel time, distance, or distance plus climb."""
     if profile == "time":
         return data["time"]
     if profile == "flat":
@@ -55,7 +55,7 @@ def edge_cost(data, profile):
 
 
 def make_heuristic(graph, goal, profile):
-    """Untere Schranke für die Restkosten: Luftlinie (bei Zeit: mit Höchsttempo)."""
+    """Lower bound for the remaining cost: straight line (for time: at top speed)."""
     gx, gy = graph.nodes[goal]["px"], graph.nodes[goal]["py"]
     scale = 1.0
     if profile == "time":
@@ -70,10 +70,10 @@ def make_heuristic(graph, goal, profile):
 
 
 def _search(graph, start, goal, profile, priority, name):
-    """Der gemeinsame Kern von Dijkstra, A* und Greedy."""
+    """The shared core of Dijkstra, A* and greedy."""
     result = SearchResult(name)
     costs, came_by, settled_at = {start: 0.0}, {}, {}
-    order = itertools.count()                     # Gleichstand: wer zuerst kam
+    order = itertools.count()                     # tie: first come, first served
     queue = [(priority(0.0, start), next(order), start)]
 
     while queue:
@@ -102,7 +102,7 @@ def _search(graph, start, goal, profile, priority, name):
 
 
 def _walk_back(came_by, node, forward=True):
-    """Verfolgt die gemerkten Kanten bis zum Anfang der Suche zurück."""
+    """Follows the remembered edges back to where the search began."""
     path = []
     while node in came_by:
         edge = came_by[node]
@@ -112,7 +112,7 @@ def _walk_back(came_by, node, forward=True):
 
 
 def _with_end_steps(explored, settled_at, total, end):
-    """Ergänzt pro Kante, wann ihr anderes Ende untersucht wurde (für die Animation)."""
+    """Adds for each edge when its other end was examined (for the animation)."""
     return {edge: (step, max(step, settled_at.get(edge[end], total)))
             for edge, step in explored.items()}
 
@@ -133,9 +133,9 @@ def greedy(graph, start, goal, profile="length"):
 
 def bidirectional(graph, start, goal, profile="length"):
     """
-    Dijkstra von beiden Seiten. Die Suche vom Ziel aus läuft die Kanten
-    rückwärts. Fertig ist sie nicht beim ersten Treffen, sondern erst, wenn
-    kein noch offener Weg besser sein kann als der beste gefundene.
+    Dijkstra from both sides. The search from the goal follows the edges
+    backwards. It is not finished at the first meeting, but only when no route
+    that is still open can be better than the best one found.
     """
     result = SearchResult("bidirectional")
     if start == goal:
@@ -176,7 +176,7 @@ def bidirectional(graph, start, goal, profile="length"):
 
     result.steps = step
     forward = _with_end_steps(explored[0], settled[0], step, end=1)
-    # Vom Ziel aus wird jede Kante rückwärts entdeckt: erst ihr Ende, dann ihr Anfang
+    # From the goal, every edge is discovered backwards: first its end, then its start
     for edge, (near, far) in _with_end_steps(explored[1], settled[1], step, end=0).items():
         forward.setdefault(edge, (far, near))
     result.explored = forward
@@ -196,7 +196,7 @@ ALGORITHMS = {
 
 
 def find_path(graph, start, goal, algorithm="astar", profile="length"):
-    """Startet einen Algorithmus und misst seine Laufzeit."""
+    """Runs an algorithm and measures its running time."""
     began = time.perf_counter()
     result = ALGORITHMS[algorithm](graph, start, goal, profile)
     result.milliseconds = (time.perf_counter() - began) * 1000
@@ -205,8 +205,8 @@ def find_path(graph, start, goal, algorithm="astar", profile="length"):
 
 def reachable(graph, start, max_seconds):
     """
-    Wie weit kommt man in einer bestimmten Zeit? (Isochrone)
-    RÜCKGABE: {Knoten: Sekunden ab Start}
+    How far can you get in a given time? (isochrone)
+    RETURNS: {node: seconds from start}
     """
     times, queue, done = {start: 0.0}, [(0.0, 0, start)], {}
     order = itertools.count(1)

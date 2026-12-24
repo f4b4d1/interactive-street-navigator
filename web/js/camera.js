@@ -1,4 +1,4 @@
-// Kamera: folgt dem Auto oder schwebt frei über der Karte.
+// Camera: follows the car or floats freely above the map.
 
 import { angleDelta, clamp, frustum, invert, lerp, lookAt, multiply, normalize, perspective, project, smooth, sub } from './gl.js';
 
@@ -59,13 +59,13 @@ export class CameraRig {
     this.setMode('follow', this.mode === 'map' ? this.view : names[(names.indexOf(this.view) + 1) % names.length]);
   }
 
-  /** Weicher Übergang von hier zum neuen Ziel. */
+  /** Smooth transition from here to the new target. */
   fly(seconds) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) seconds = 0.01;
     this.flight = { from: { ...this.current, focus: [...this.current.focus] }, t: 0, seconds };
   }
 
-  /** Zeigt einen Kartenausschnitt. shift verschiebt ihn, damit ein Panel nichts verdeckt. */
+  /** Shows a section of the map. shift moves it so that a panel does not cover anything. */
   frame(points, { shift = 0, pitch = 1.05, aspect, seconds = 1.8 } = {}) {
     const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
     const box = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
@@ -113,7 +113,7 @@ export class CameraRig {
     return makeCamera(c.focus, c.yaw, c.pitch, c.distance, aspect, this.city);
   }
 
-  /** Welche Stelle der Karte liegt unter dem Mauszeiger? [x, y] oder null (Himmel) */
+  /** Which point of the map is under the mouse pointer? [x, y] or null (sky) */
   pick(clientX, clientY, camera = this.camera) {
     const r = this.canvas.getBoundingClientRect();
     const far = project(camera.inverse, [(clientX - r.left) / r.width * 2 - 1, 1 - (clientY - r.top) / r.height * 2, 1]);

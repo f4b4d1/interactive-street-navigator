@@ -1,98 +1,98 @@
 # Interactive Street Navigator
 
-Fahre in 3D durch echte Städte. Straßen, Gebäude, Wälder und Gelände stammen aus OpenStreetMap und
-freien Höhendaten. Python berechnet Navigation und Wege, der Browser zeichnet die Stadt.
+Drive through real cities in 3D. Streets, buildings, forests and terrain come from OpenStreetMap and
+free elevation data. Python calculates navigation and routes, the browser draws the city.
 
-![Route durch Bamberg am Abend](docs/route.jpg)
+![Route through Bamberg in the evening](docs/route.jpg)
 
-## Loslegen
+## Getting started
 
 ```bash
 pip install -r requirements.txt
 python src/main.py
 ```
 
-Der Browser öffnet sich von selbst. Beim ersten Start werden die Daten der Stadt geladen (Solingen: ein
-bis zwei Minuten), danach kommen sie aus dem Ordner `data/`.
+The browser opens by itself. On the first start the city data is downloaded (Bamberg: one to two
+minutes), after that it comes from the `data/` folder.
 
 ```bash
-python src/main.py --city "Bamberg, Germany"   # andere Stadt
-python src/main.py --classic                   # ursprüngliches 2D-Fenster
+python src/main.py --city "Regensburg, Germany"   # another city
+python src/main.py --classic                      # original 2D window
 ```
 
-Gebraucht werden Python 3.10+ und ein Browser mit WebGL2.
+You need Python 3.10+ and a browser with WebGL2. The interface is in German.
 
-## Was du tun kannst
+## What you can do
 
 | | |
 |---|---|
-| **Selbst fahren** | Der gelbe Wegweiser zeigt die nächste Kreuzung mit echten Straßennamen. Links und rechts wählst du die Ausfahrt. |
-| **Route** | Ziel eintippen oder anklicken. Schnell, kurz oder flach, mit Höhenprofil, Abbiegehinweisen und automatischer Fahrt. |
-| **Duell** | Dijkstra, A*, bidirektionale Suche und Greedy suchen gleichzeitig denselben Weg. |
-| **Reichweite** | Welche Straßen erreichst du in 1 bis 30 Minuten? |
-| **Ansage** | „links, rechts, 2x geradeaus“: Das Auto fährt deine Kommandos ab und wendet in Sackgassen. |
-| **Entdecken** | Das Auto erkundet unbekannte Straßen. Dein Fortschritt bleibt gespeichert. |
+| **Drive yourself** | The yellow direction sign shows the next junction with real street names. Left and right pick the exit. |
+| **Route** (Route) | Type in a destination or click on it. Fast, short or flat, with elevation profile, turn-by-turn directions and automatic driving. |
+| **Race** (Duell) | Dijkstra, A*, bidirectional search and greedy look for the same route at the same time. |
+| **Reachability** (Reichweite) | Which streets can you reach in 1 to 30 minutes? |
+| **Commands** (Ansage) | "links, rechts, 2x geradeaus" (left, right, 2x straight): the car follows your commands and turns around in dead ends. |
+| **Explore** (Entdecken) | The car explores unknown streets. Your progress is saved. |
 
-![Vier Algorithmen im Vergleich](docs/duell.jpg)
-![Reichweite in acht Minuten](docs/reichweite.jpg)
+![Four algorithms compared](docs/duell.jpg)
+![Reachable within eight minutes](docs/reichweite.jpg)
 
-### Tasten
+### Keys
 
-| Taste | Wirkung |
+| Key | Effect |
 |---|---|
-| `↑` `↓` oder `W` `S` | Gas, Bremse (im Stand: wenden) |
-| `←` `→` oder `A` `D` | Ausfahrt wählen |
-| `Umschalt` | Turbo |
-| `C` / `M` | Kamera wechseln / Karte |
-| `T` | Tageszeit weiterstellen |
-| `E` | Auto erkundet allein |
-| `H` | Anzeigen ausblenden (für Screenshots) |
+| `↑` `↓` or `W` `S` | Accelerate, brake (at a standstill: turn around) |
+| `←` `→` or `A` `D` | Choose an exit |
+| `Shift` | Turbo |
+| `C` / `M` | Switch camera / map |
+| `T` | Advance the time of day |
+| `E` | The car explores on its own |
+| `H` | Hide the displays (for screenshots) |
 
-In der Karte: ziehen verschiebt, rechte Maustaste dreht, Mausrad zoomt.
+On the map: drag to move, right mouse button to rotate, mouse wheel to zoom.
 
-## Aufbau
+## Structure
 
 ```
 src/
-  main.py            Start und Kommandozeile
-  config.py          Einstellungen (Stadt, Farben, Port)
-  map_loader.py      Straßennetz laden und fahrbar machen
-  navigator.py       Kreuzungen, Ausfahrten, Blickrichtung
-  commands.py        Kommandofolgen und Sackgassen
-  pathfinding.py     Dijkstra, A*, bidirektional, Greedy, Reichweite
-  directions.py      Abbiegehinweise
-  city.py            Gelände, Gebäude, Wald und Wasser
-  server.py          Verbindung zum Browser
-  geo.py             Geometrie-Helfer
-  visualizer.py, interactive_map.py   2D-Ansicht (--classic)
-web/                 3D-Ansicht in reinem WebGL2, ohne Bibliotheken
+  main.py            entry point and command line
+  config.py          settings (city, colours, port)
+  map_loader.py      load the street network and make it drivable
+  navigator.py       junctions, exits, heading
+  commands.py        command sequences and dead ends
+  pathfinding.py     Dijkstra, A*, bidirectional, greedy, reachability
+  directions.py      turn-by-turn directions
+  city.py            terrain, buildings, forest and water
+  server.py          connection to the browser
+  geo.py             geometry helpers
+  visualizer.py, interactive_map.py   2D view (--classic)
+web/                 3D view in plain WebGL2, no libraries
 tests/               python -m unittest discover tests
 ```
 
-## Wie die Algorithmen sich unterscheiden
+## How the algorithms differ
 
-Alle vier nehmen immer die Kreuzung mit der kleinsten Priorität als nächste dran:
+All four always examine the junction with the smallest priority next:
 
-| Algorithmus | Priorität | Bester Weg garantiert? |
+| Algorithm | Priority | Best route guaranteed? |
 |---|---|---|
-| Dijkstra | bisherige Kosten | ja |
-| A* | bisherige Kosten + Luftlinie zum Ziel | ja |
-| Bidirektional | Dijkstra von beiden Seiten | ja |
-| Greedy | nur die Luftlinie | nein |
+| Dijkstra | cost so far | yes |
+| A* | cost so far + straight-line distance to the goal | yes |
+| Bidirectional | Dijkstra from both sides | yes |
+| Greedy | straight-line distance only | no |
 
-Die Tests vergleichen die drei exakten Verfahren mit `networkx` auf zufälligen Straßennetzen.
+The tests compare the three exact methods with `networkx` on random street networks.
 
-## Fahrplan
+## Roadmap
 
-- [x] Phase 1: Karte laden und anzeigen
-- [x] Phase 2: Navigation mit der Tastatur
-- [x] Phase 3: Kommandofolgen
-- [x] Phase 4: Sackgassen erkennen und wenden
-- [ ] Phase 5: Straßentypen filtern (Autobahnen meiden, Forstwege)
-- [x] Phase 6: Wegsuche mit Dijkstra, A* und Co.
+- [x] Phase 1: Load and show the map
+- [x] Phase 2: Keyboard navigation
+- [x] Phase 3: Command sequences
+- [x] Phase 4: Detect dead ends and turn around
+- [ ] Phase 5: Filter street types (avoid motorways, forest tracks)
+- [x] Phase 6: Pathfinding with Dijkstra, A* and others
 
-## Daten und Lizenz
+## Data and licence
 
-Kartendaten © OpenStreetMap-Mitwirkende, [ODbL](https://www.openstreetmap.org/copyright).
-Höhendaten: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/).
-Der Code steht unter der MIT-Lizenz.
+Map data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright).
+Elevation data: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/).
+The code is released under the MIT licence.

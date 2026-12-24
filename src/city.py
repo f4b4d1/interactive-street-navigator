@@ -1,14 +1,14 @@
 """
-STADTDATEN MODUL
+CITY DATA MODULE
 ================
-Holt alles, was aus dem Straßennetz eine Stadt macht:
+Fetches everything that turns a street network into a city:
 
-    Gelände     Höhenmodell (Terrain Tiles, frei verfügbar, ohne Anmeldung)
-    Gebäude     Grundrisse, Stockwerke und Dachformen aus OpenStreetMap
-    Bodenbild   Wald, Wiesen und Gewässer aus OpenStreetMap als Textur
+    Terrain      elevation model (Terrain Tiles, free to use, no sign-up)
+    Buildings    footprints, storeys and roof shapes from OpenStreetMap
+    Land cover   forest, meadows and water from OpenStreetMap as a texture
 
-Jeder Teil ist optional. Schlägt ein Download fehl, bleibt die Stadt eben
-flach oder ohne Gebäude, aber man kann trotzdem fahren.
+Every part is optional. If a download fails, the city is simply flat or has
+no buildings, but you can still drive.
 """
 
 import io
@@ -27,7 +27,7 @@ TERRAIN_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{
 TERRAIN_ZOOM = 12
 TILE_SIZE = 256
 
-LANDCOVER_SIZE = 4096      # Pixel an der langen Seite
+LANDCOVER_SIZE = 4096      # pixels on the long side
 MIN_ROOF_AREA, MAX_ROOF_AREA = 30, 420
 
 GREEN = {
@@ -50,14 +50,14 @@ ROOFS = {"flat": 0, "gabled": 1, "half-hipped": 1, "gambrel": 1, "saltbox": 1,
 
 @dataclass
 class HeightGrid:
-    """Regelmäßiges Gitter mit Höhen. Zeile 0 liegt im Süden, Spalte 0 im Westen."""
+    """Regular grid of elevations. Row 0 is in the south, column 0 in the west."""
     x0: float
     y0: float
     cell: float
     heights: np.ndarray
 
     def at(self, x, y):
-        """Höhe an beliebigen Punkten (zwischen den Gitterpunkten gemittelt)."""
+        """Elevation at arbitrary points (interpolated between the grid points)."""
         rows, cols = self.heights.shape
         fx = np.clip((np.asarray(x) - self.x0) / self.cell, 0, cols - 1.001)
         fy = np.clip((np.asarray(y) - self.y0) / self.cell, 0, rows - 1.001)
@@ -73,13 +73,13 @@ class City:
     name: str
     graph: object
     grid: HeightGrid
-    landcover_png: bytes       # Rot = Wald, Grün = Wiese, Blau = Wasser
-    buildings: bytes           # kompaktes Binärformat, siehe _pack_buildings()
+    landcover_png: bytes       # red = forest, green = meadow, blue = water
+    buildings: bytes           # compact binary format, see _pack_buildings()
     warnings: list
 
 
 def load_city(name, report=lambda text, fraction: None):
-    """Lädt eine komplette Stadt. `report` bekommt Fortschrittsmeldungen."""
+    """Loads a complete city. `report` receives progress messages."""
     warnings = []
 
     report("Straßennetz laden", 0.05)
@@ -124,16 +124,16 @@ def _cached_bytes(name, kind, suffix, create):
 
 
 # ============================================================================
-# GELÄNDE
+# TERRAIN
 # ============================================================================
 
 def _grid_frame(graph):
-    """Südwest-Ecke sowie Zeilen und Spalten des Geländegitters."""
+    """South-west corner plus rows and columns of the terrain grid."""
     xs = [d["px"] for _, d in graph.nodes(data=True)]
     ys = [d["py"] for _, d in graph.nodes(data=True)]
     margin = config.TERRAIN_MARGIN_M
     x0, y0 = min(xs) - margin, min(ys) - margin
-    # Große Städte bekommen ein gröberes Gitter, sonst wird das Modell zu schwer
+    # Large cities get a coarser grid, otherwise the model becomes too heavy
     span = max(max(xs) + margin - x0, max(ys) + margin - y0)
     cell = max(config.TERRAIN_CELL_M, span / 700)
     cols = math.ceil((max(xs) + margin - x0) / cell) + 1
@@ -154,11 +154,11 @@ def _cached_grid(name, graph, projection):
 
 
 def _download_terrain(projection, x0, y0, cell, rows, cols):
-    """Lädt Höhenkacheln und liest daraus die Höhe jedes Gitterpunkts ab."""
+    """Loads elevation tiles and reads the elevation of every grid point from them."""
     gx, gy = np.meshgrid(x0 + np.arange(cols) * cell, y0 + np.arange(rows) * cell)
     lon, lat = projection.to_lonlat(gx, gy)
 
-    # Web-Mercator: Welche Pixel im weltweiten Kachelraster sind das?
+    # Web Mercator: which pixels of the worldwide tile grid are these?
     world = TILE_SIZE * 2 ** TERRAIN_ZOOM
     px = (lon + 180) / 360 * world - 0.5
     py = (1 - np.arcsinh(np.tan(np.radians(lat))) / math.pi) / 2 * world - 0.5
@@ -179,14 +179,14 @@ def _download_terrain(projection, x0, y0, cell, rows, cols):
             row, col = (ty - ty0) * TILE_SIZE, (tx - tx0) * TILE_SIZE
             mosaic[row:row + TILE_SIZE, col:col + TILE_SIZE] = heights
 
-    # Das Modell enthält Rauschen durch Dächer und Baumkronen: glätten
+    # The model contains noise from roofs and treetops: smooth it
     mosaic = _blur(mosaic, passes=3)
     source = HeightGrid(tx0 * TILE_SIZE, ty0 * TILE_SIZE, 1, mosaic)
     return source.at(px, py).astype(np.float32)
 
 
 def _decode_terrarium(png):
-    """Terrarium-Format: Höhe = Rot * 256 + Grün + Blau / 256 - 32768"""
+    """Terrarium format: elevation = red * 256 + green + blue / 256 - 32768"""
     from PIL import Image
     rgb = np.asarray(Image.open(io.BytesIO(png)).convert("RGB"), dtype=float)
     return rgb[..., 0] * 256 + rgb[..., 1] + rgb[..., 2] / 256 - 32768
@@ -203,7 +203,7 @@ def _blur(values, passes):
 
 
 def add_elevation(graph, grid):
-    """Ergänzt pro Kante die Höhenmeter bergauf ('ascent')."""
+    """Adds the metres climbed ('ascent') to every edge."""
     for *_, data in graph.edges(data=True):
         points = _resample(data["coords"], 25)
         heights = grid.at(points[:, 0], points[:, 1])
@@ -211,7 +211,7 @@ def add_elevation(graph, grid):
 
 
 def height_profile(graph, grid, path, samples=160):
-    """Höhenprofil einer Route als Liste von [Meter ab Start, Höhe]."""
+    """Elevation profile of a route as a list of [metres from start, elevation]."""
     coords = [point for edge in path for point in graph.edges[edge]["coords"]]
     if len(coords) < 2:
         return []
@@ -231,11 +231,11 @@ def _resample(coords, spacing):
 
 
 # ============================================================================
-# WALD, WIESE, WASSER
+# FOREST, MEADOW, WATER
 # ============================================================================
 
 def _render_landcover(name, projection, grid):
-    """Malt alle Flächen in ein Bild, das später auf dem Gelände liegt."""
+    """Paints all areas into one image that is later draped over the terrain."""
     from PIL import Image, ImageDraw
     ox = setup_osmnx()
 
@@ -255,7 +255,7 @@ def _render_landcover(name, projection, grid):
         x, y = projection.to_xy(lon, lat)
         return list(zip((x - grid.x0) * scale, (height - (y - grid.y0)) * scale))
 
-    # Große Flächen zuerst, damit kleine Lichtungen darüber liegen
+    # Large areas first, so that small clearings end up on top of them
     bounds = features.bounds
     size_hint = (bounds.maxx - bounds.minx) * (bounds.maxy - bounds.miny)
     features = features.iloc[np.argsort(-size_hint.to_numpy())]
@@ -290,7 +290,7 @@ def _land_kind(row):
 
 
 # ============================================================================
-# GEBÄUDE
+# BUILDINGS
 # ============================================================================
 
 def _load_buildings(name, projection):
@@ -328,7 +328,7 @@ def _number(value):
 
 
 def _wall_height(kind, height, levels, area, low):
-    """Höhe bis zur Dachkante: gemessen, aus Stockwerken oder geschätzt."""
+    """Height up to the eaves: measured, derived from storeys, or estimated."""
     height, levels = _number(height), _number(levels)
     if height:
         return min(max(height, 2.2), 300)
@@ -347,17 +347,17 @@ def _roof_kind(shape, corners, area, low):
     if shape in ROOFS:
         roof = ROOFS[shape]
         return roof if roof in (0, 3) or corners == 4 else 0
-    # Ohne Angabe: Ein rechteckiges Wohnhaus hat fast immer ein Satteldach
+    # Not specified: a rectangular house almost always has a gabled roof
     return 1 if corners == 4 and not low and MIN_ROOF_AREA <= area <= MAX_ROOF_AREA else 0
 
 
 def _pack_buildings(items):
     """
-    Binärformat (Little Endian), viel kompakter als JSON:
-        uint32  Anzahl Gebäude, Anzahl Eckpunkte
-        float32 x, y aller Eckpunkte
-        uint16  pro Gebäude: Eckenzahl, Wandhöhe in dm
-        uint8   pro Gebäude: Dachform, Stil
+    Binary format (little endian), much more compact than JSON:
+        uint32  number of buildings, number of corners
+        float32 x, y of all corners
+        uint16  per building: corner count, wall height in dm
+        uint8   per building: roof shape, style
     """
     corners = [len(outline) for outline, *_ in items]
     points = np.concatenate([o for o, *_ in items]) if items else np.zeros((0, 2))

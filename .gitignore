@@ -35,8 +35,8 @@ ENV/
 .DS_Store
 
 # Project specific
-# (Kommentare muessen in .gitignore auf einer eigenen Zeile stehen,
-#  sonst gehoeren sie zum Muster und die Regel greift nicht!)
+# (Comments in .gitignore must be on a line of their own, otherwise they become
+#  part of the pattern and the rule does not work!)
 data/
 /*.png
 /*.jpg

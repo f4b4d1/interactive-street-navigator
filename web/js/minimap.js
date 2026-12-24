@@ -1,4 +1,4 @@
-// Runde Übersichtskarte. Das Straßennetz wird einmal vorgezeichnet und dann nur noch gedreht.
+// Round overview map. The street network is drawn once in advance and then only rotated.
 
 const SIZE = 3000;
 

@@ -1,10 +1,10 @@
-// Zeichnet die Stadt: Schatten, Himmel, Gelände, Häuser, Leuchtbänder, danach Lichtschein und Tonwerte.
+// Draws the city: shadows, sky, terrain, houses, glowing ribbons, then bloom and tone mapping.
 
 import * as S from './shaders.js';
 import { Program, boxVisible, clamp, lerp, lookAt, multiply, normalize, orthographic, smooth } from './gl.js';
 import { buildBeam, buildBuildings, buildCar, buildProps, buildRoads, buildTerrain } from './meshes.js';
 
-// Lichtstimmung je nach Sonnenhöhe in Grad
+// Light mood depending on the sun's elevation in degrees
 const MOODS = [
   { at: -10, sun: [0.05, 0.075, 0.13], sky: [0.028, 0.045, 0.09], ground: [0.014, 0.018, 0.03], fog: [0.022, 0.036, 0.07], zenith: [0.004, 0.008, 0.022], night: 1, exposure: 1.25 },
   { at: -4, sun: [0, 0, 0], sky: [0.10, 0.13, 0.25], ground: [0.05, 0.05, 0.08], fog: [0.30, 0.19, 0.24], zenith: [0.02, 0.045, 0.14], night: 0.95, exposure: 1.1 },
@@ -15,14 +15,14 @@ const MOODS = [
 const SHADOW_SIZE = 2048, BLOOM_LEVELS = 5, TREE_RANGE = 2400, LAMP_RANGE = 650;
 
 export function lightAt(hour) {
-  const day = (hour - 6) / 12 * Math.PI;                       // 6 Uhr Aufgang, 18 Uhr Untergang
+  const day = (hour - 6) / 12 * Math.PI;                       // rises at 6:00, sets at 18:00
   const elevation = Math.sin(day) * 52, e = elevation * Math.PI / 180;
-  const azimuth = Math.PI / 2 + (hour - 6) / 12 * Math.PI;     // Osten -> Süden -> Westen
+  const azimuth = Math.PI / 2 + (hour - 6) / 12 * Math.PI;     // east -> south -> west
   let i = 0;
   while (i < MOODS.length - 2 && elevation > MOODS[i + 1].at) i++;
   const a = MOODS[i], b = MOODS[i + 1], t = smooth((elevation - a.at) / (b.at - a.at));
   const mix = (key) => (Array.isArray(a[key]) ? a[key].map((v, k) => lerp(v, b[key][k], t)) : lerp(a[key], b[key], t));
-  // Unter dem Horizont übernimmt der Mond
+  // Below the horizon the moon takes over
   const direction = elevation > -4
     ? normalize([Math.sin(azimuth) * Math.cos(e), Math.max(Math.sin(e), 0.02), -Math.cos(azimuth) * Math.cos(e)])
     : normalize([-0.45, 0.62, -0.5]);
@@ -47,7 +47,7 @@ export class Renderer {
       composite: p('Bild', S.SCREEN_VS, S.COMPOSITE_FS),
     };
     this.empty = gl.createVertexArray();
-    this.quality = 0.8;                                 // Startwert, judge() passt ihn an
+    this.quality = 0.8;                                 // initial value, adjusted by judge()
     this.samples = 0;
     this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
     this.createShadowMap();
@@ -83,7 +83,7 @@ export class Renderer {
   createNoise() {
     const gl = this.gl, values = new Uint8Array(256 * 256).map(() => Math.random() * 256);
     this.noise = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE4);                     // bleibt dauerhaft auf Platz 4
+    gl.activeTexture(gl.TEXTURE4);                     // stays on unit 4 permanently
     gl.bindTexture(gl.TEXTURE_2D, this.noise);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 256, 256, 0, gl.RED, gl.UNSIGNED_BYTE, values);
     for (const filter of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, filter, gl.LINEAR);
@@ -104,7 +104,7 @@ export class Renderer {
     gl.drawBuffers([gl.NONE]);
   }
 
-  /** Passt alle Zwischenbilder an die Fenstergröße an. */
+  /** Adapts all intermediate images to the window size. */
   resize() {
     const gl = this.gl, ratio = Math.min(window.devicePixelRatio || 1, 1.5) * this.quality;
     const width = Math.max(2, Math.round(this.canvas.clientWidth * ratio)), height = Math.max(2, Math.round(this.canvas.clientHeight * ratio));
@@ -116,7 +116,7 @@ export class Renderer {
       if (target.texture) gl.deleteTexture(target.texture);
       for (const b of target.buffers || []) gl.deleteRenderbuffer(b);
     }
-    const format = this.hdr ? gl.R11F_G11F_B10F : gl.RGBA8;       // HDR mit nur 4 Byte pro Pixel
+    const format = this.hdr ? gl.R11F_G11F_B10F : gl.RGBA8;       // HDR with only 4 bytes per pixel
     const samples = Math.min(this.quality < 0.8 ? 2 : 4, gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES)?.[0] || 0);
     const color = gl.createRenderbuffer(), depth = gl.createRenderbuffer();
     gl.bindRenderbuffer(gl.RENDERBUFFER, color);
@@ -145,8 +145,9 @@ export class Renderer {
   }
 
   /**
-   * Misst die echte Rechenzeit der Grafikkarte. Ist sie dauerhaft zu hoch, sinkt die Auflösung
-   * statt der Bildrate. Die reine Bildrate taugt nicht als Maß: Manche Fenster bremsen sie selbst.
+   * Measures the real computing time of the graphics card. If it is too high for long, the
+   * resolution drops instead of the frame rate. The frame rate alone is no good as a measure:
+   * some windows throttle it themselves.
    */
   measure(draw) {
     const gl = this.gl, timer = this.timer;
@@ -170,7 +171,7 @@ export class Renderer {
   judge(ms) {
     this.gpuTime = this.gpuTime ? lerp(this.gpuTime, ms, 0.25) : ms;
     if (++this.samples < 10) return;
-    // Rechenzeit wächst ungefähr mit der Pixelzahl, also mit dem Quadrat der Auflösung
+    // Computing time grows roughly with the number of pixels, i.e. with the square of the resolution
     const wanted = clamp(this.quality * Math.sqrt(17 / this.gpuTime), 0.55, 1);
     if (this.gpuTime > 23 && wanted < this.quality - 0.04) this.quality = Math.max(wanted, this.quality - 0.25);
     else if (this.gpuTime < 11 && this.quality < 1) this.quality = Math.min(wanted, this.quality + 0.08);
@@ -180,7 +181,7 @@ export class Renderer {
   }
 
   /**
-   * views: [{ camera, area: [x, y, Breite, Höhe] als Anteile, layers, beams, detail, showCar }]
+   * views: [{ camera, area: [x, y, width, height] as fractions, layers, beams, detail, showCar }]
    */
   render(scene) { this.measure(() => this.draw(scene)); }
 
@@ -211,7 +212,7 @@ export class Renderer {
   shadowMatrix(camera, light) {
     const half = clamp(camera.distance * 1.3, 170, 1500), focus = camera.focus;
     const view = lookAt([0, 0, 0], light.direction.map((v) => -v));
-    // Auf ganze Schatten-Pixel einrasten, sonst flimmern die Kanten bei jeder Bewegung
+    // Snap to whole shadow pixels, otherwise the edges flicker with every movement
     const texel = 2 * half / SHADOW_SIZE;
     for (let r = 0; r < 3; r++) {
       const moved = -(view[r] * focus[0] + view[4 + r] * focus[1] + view[8 + r] * focus[2]);
@@ -244,13 +245,13 @@ export class Renderer {
     const common = {
       uViewProj: camera.viewProj, uEye: camera.eye, uSunDir: light.direction, uSunColor: light.sun, uSkyColor: light.sky,
       uGroundColor: light.ground, uFogColor: light.fog, uNight: light.night, uTime: time,
-      // Von oben betrachtet wird die Luft klarer, sonst verschwindet die Stadt im Dunst
+      // Seen from above the air gets clearer, otherwise the city disappears in the haze
       uFog: 1 / lerp(5200, 42000, smooth((camera.distance - 200) / 7000)),
       uNoise: 4, uShadow: 0, uShadowMatrix: shadowMatrix, uShadowOn: shadowStrength * (light.sun[0] > 0.02 ? 1 : 0),
       uLamp: showCar ? [...car.lamp, light.night * 2.4] : [0, 0, 0, 0], uLampDir: car.forward,
     };
 
-    // Von vorn nach hinten: Was Häuser verdecken, muss danach nicht mehr berechnet werden
+    // Front to back: whatever houses cover does not have to be computed afterwards
     if (detail) this.drawBuildings(P.building.use().set(common), camera);
     P.road.use().set(common);
     gl.bindVertexArray(this.roads.vao);
@@ -285,8 +286,8 @@ export class Renderer {
       gl.depthFunc(gl.LEQUAL);
       const draw = () => (mesh.chunks ? this.drawChunks(mesh.chunks, camera) : gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0));
       draw();
-      if (layer.ghost) {                               // schwach durch Häuser hindurch
-        P.glow.set({ uAlpha: layer.ghost, uFrom: layer.from ? layer.from + 30 : 0 });   // nicht durch das Auto
+      if (layer.ghost) {                               // faintly through houses
+        P.glow.set({ uAlpha: layer.ghost, uFrom: layer.from ? layer.from + 30 : 0 });   // not through the car
         gl.depthFunc(gl.GREATER);
         draw();
       }
@@ -311,7 +312,7 @@ export class Renderer {
 
   drawBuildings(program, camera) {
     const gl = this.gl;
-    // Auf Straßenhöhe verschwinden ferne Viertel ohnehin hinter Häusern und Dunst
+    // At street level, distant districts disappear behind houses and haze anyway
     const range = camera.distance < 150 ? 4200 : Infinity;
     const visible = this.buildings.chunks.filter((chunk) => boxVisible(camera.planes, chunk.lo, chunk.hi))
       .map((chunk) => ({ chunk, distance: distanceToBox(camera.eye, chunk) })).filter((item) => item.distance < range)

@@ -1,7 +1,7 @@
-// Zeichnet den gelben Vorwegweiser und die Abbiege-Symbole als SVG.
+// Draws the yellow direction sign and the turn symbols as SVG.
 
 const escape = (text) => text.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-/** Kürzt wie echte Schilder: erst „Straße“ zu „Str.“, dann mit Auslassungspunkten. */
+/** Shortens like real signs: first "Straße" to "Str.", then with an ellipsis. */
 function shorten(text, max) {
   if (text.length > max) text = text.replace(/straße/g, 'str.').replace(/Straße/g, 'Str.');
   return text.length > max ? `${text.slice(0, max - 1).trim()}…` : text;
@@ -17,10 +17,10 @@ const ICONS = {
 };
 export const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name] || ICONS.straight}"/></svg>`;
 
-/** Vorwegweiser: zeigt die nächste Kreuzung so, wie sie wirklich aussieht. */
+/** Direction sign: shows the next junction the way it really looks. */
 export function junctionSign(options, choice, meters) {
   const W = 340, H = 176, cx = W / 2, cy = 108, reach = 46;
-  // Sehr spitze Abzweigungen werden flacher gezeichnet, sonst verschwinden sie hinter dem Mast
+  // Very sharp turns are drawn flatter, otherwise they disappear behind the stem
   const arms = options.map((option, i) => ({ ...option, i, angle: Math.max(-128, Math.min(128, option.angle)) })).filter((o) => o.direction !== 'back');
   const chosen = options[choice];
   const tip = (angle, r = reach) => [cx + Math.sin(angle * Math.PI / 180) * r, cy - Math.cos(angle * Math.PI / 180) * r];
@@ -34,7 +34,7 @@ export function junctionSign(options, choice, meters) {
       ${active ? `<path d="M${wing(0.62)} L${x},${y} L${wing(-0.62)}" stroke-width="9"/>` : ''}</g>`;
   }
 
-  // Beschriftung: links, rechts und oben, ohne dass sich Namen überlappen
+  // Labels: left, right and top, without names overlapping
   const groups = { left: [], right: [], top: [] };
   for (const arm of arms) groups[Math.abs(arm.angle) < 28 ? 'top' : arm.angle < 0 ? 'left' : 'right'].push(arm);
   for (const [side, group] of Object.entries(groups)) {
@@ -44,7 +44,7 @@ export function junctionSign(options, choice, meters) {
       const name = arm.edge.name;
       if (!name) return;
       const [, y] = tip(arm.angle), active = arm.i === choice;
-      // Bei schrägen Pfeilen steht der Name über der Spitze, sonst daneben
+      // With slanted arrows the name is above the tip, otherwise next to it
       const beside = Math.abs(arm.angle) > 72 && Math.abs(arm.angle) < 108;
       let ty = side === 'top' ? 33 + k * 19 : Math.min(Math.max(beside ? y + 5 : arm.angle > -72 && arm.angle < 72 ? y - 19 : y + 26, 54), H - 38);
       if (beside) ty = Math.max(ty - 16, last + 19);
@@ -70,7 +70,7 @@ export function distanceText(meters) {
   return `${(meters / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 })} km`;
 }
 
-/** Höhenprofil einer Route als gefüllte Linie. Liefert auch die Beschriftung. */
+/** Elevation profile of a route as a filled line. Also returns the labels. */
 export function heightProfile(points) {
   const heights = points.map((p) => p[1]), lo = Math.min(...heights), hi = Math.max(...heights);
   const range = Math.max(hi - lo, 20), length = points.at(-1)[0] || 1;

@@ -1,23 +1,23 @@
 """
-SERVER MODUL
-============
-Verbindet Python (das Gehirn) mit dem Browser (die Augen).
+SERVER MODULE
+=============
+Connects Python (the brain) with the browser (the eyes).
 
-Der Server läuft nur auf diesem Rechner. Er liefert die Dateien aus web/ und
-beantwortet Fragen der Oberfläche als JSON:
+The server runs on this computer only. It delivers the files from web/ and
+answers the interface's questions as JSON:
 
-    GET  /api/status       Ladefortschritt
-    POST /api/load         andere Stadt laden            {"city"}
-    GET  /api/city         Straßennetz und Ausfahrten aller Kreuzungen
-    GET  /api/terrain      Höhengitter     (float32)
-    GET  /api/buildings    Gebäude         (Binärformat aus city.py)
-    GET  /api/landcover    Bodenbild       (PNG)
-    POST /api/route        Weg suchen      {"start", "goal", "algorithm", "profile"}
-    POST /api/race         alle Algorithmen vergleichen  {"start", "goal", "profile"}
-    POST /api/reach        Reichweite      {"start"}
-    POST /api/commands     Kommandofolge   {"edge", "text"}
+    GET  /api/status       loading progress
+    POST /api/load         load another city         {"city"}
+    GET  /api/city         street network and exits of all junctions
+    GET  /api/terrain      elevation grid  (float32)
+    GET  /api/buildings    buildings       (binary format from city.py)
+    GET  /api/landcover    land cover      (PNG)
+    POST /api/route        find a route              {"start", "goal", "algorithm", "profile"}
+    POST /api/race         compare all algorithms    {"start", "goal", "profile"}
+    POST /api/reach        reachability              {"start"}
+    POST /api/commands     command sequence          {"edge", "text"}
 
-Kanten werden im Browser über ihre Nummer angesprochen (Position in der Liste).
+The browser refers to edges by their number (position in the list).
 """
 
 import json
@@ -38,27 +38,27 @@ from pathfinding import ALGORITHMS, PROFILES, find_path, reachable
 MAX_REACH_SECONDS = 30 * 60
 MAX_BODY_BYTES = 100_000
 
-# Windows ordnet .js manchmal falsch zu, dann lädt der Browser keine Module
+# Windows sometimes maps .js to the wrong type, then the browser loads no modules
 CONTENT_TYPES = {".js": "text/javascript", ".css": "text/css", ".html": "text/html",
                  ".svg": "image/svg+xml"}
 
 
 class RequestError(ValueError):
-    """Ungültige Anfrage - die Meldung wird im Browser angezeigt."""
+    """Invalid request - the message is shown in the browser."""
 
 
 class World:
-    """Die geladene Stadt und alle Antworten, die daraus entstehen."""
+    """The loaded city and all answers derived from it."""
 
     def __init__(self):
         self.city = None
         self.status = {"state": "loading", "text": "Starte", "progress": 0.0, "city": ""}
         self._loading = threading.Lock()
 
-    # ---------------------------------------------------------------- Laden
+    # -------------------------------------------------------------- Loading
 
     def start_loading(self, name):
-        """Lädt eine Stadt im Hintergrund. False, wenn gerade schon geladen wird."""
+        """Loads a city in the background. False if a city is already being loaded."""
         if not self._loading.acquire(blocking=False):
             return False
         self._report(name, "Verbinde", 0.0)
@@ -89,12 +89,12 @@ class World:
             self._loading.release()
 
     def return_to_city(self):
-        """Nach einem Fehler zurück zur vorher geladenen Stadt."""
+        """After an error, back to the previously loaded city."""
         if self.city and self.status["state"] == "error":
             self.status = {"state": "ready", "text": "", "progress": 1.0, "city": self.city.name}
 
     def _index(self, city):
-        """Nummeriert Knoten und Kanten und baut das Datenpaket für den Browser."""
+        """Numbers nodes and edges and builds the data package for the browser."""
         graph = city.graph
         nodes = list(graph.nodes)
         edges = list(graph.edges(keys=True))
@@ -110,7 +110,7 @@ class World:
                 "u": node_index[edge[0]], "v": node_index[edge[1]],
                 "name": data["street"], "road": data["road"], "speed": data["speed"],
                 "length": round(data["length"], 1), "reverse": reverse,
-                # Die Gegenrichtung hat dieselbe Form und wird im Browser umgedreht
+                # The opposite direction has the same shape and is reversed in the browser
                 "coords": [] if 0 <= reverse < i else
                           [round(value, 1) for point in data["coords"] for value in point],
                 "exits": [[edge_index[e.edge], round(e.angle), e.direction] for e in exits],
@@ -131,7 +131,7 @@ class World:
         self.edge_index = edge_index
         self.city_json = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
 
-    # ------------------------------------------------------------- Anfragen
+    # ------------------------------------------------------------- Requests
 
     def _node(self, request, key):
         index = request.get(key)
@@ -228,7 +228,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._static(path)
 
     def do_POST(self):
-        # Nur JSON annehmen: Fremde Webseiten können so keine Anfragen unterschieben
+        # Accept JSON only: this way other websites cannot slip in requests
         if self.headers.get_content_type() != "application/json":
             self.close_connection = True
             return self._json({"error": "Nur JSON wird unterstützt."}, 415)
@@ -254,7 +254,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/load":
             name = str(request.get("city", "")).strip()[:100]
             if not name:
-                raise RequestError("Gib eine Stadt ein, zum Beispiel: Remscheid, Germany.")
+                raise RequestError("Gib eine Stadt ein, zum Beispiel: Regensburg, Germany.")
             if not world.start_loading(name):
                 raise RequestError("Es wird gerade schon eine Stadt geladen.")
             return {"ok": True}
@@ -291,7 +291,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self.wfile.write(body)
         except ConnectionError:
-            pass   # Browser hat die Seite schon verlassen
+            pass   # the browser has already left the page
 
     def log_message(self, format, *args):
         if config.DEBUG_MODE:
@@ -299,7 +299,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def create_server(city_name, port=None):
-    """Startet das Laden der Stadt und gibt den fertigen Server zurück."""
+    """Starts loading the city and returns the finished server."""
     world = World()
     handler = type("CityHandler", (Handler,), {"world": world})
     server = ThreadingHTTPServer((config.SERVER_HOST, port or config.SERVER_PORT), handler)

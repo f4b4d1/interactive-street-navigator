@@ -1,21 +1,21 @@
 """
-NAVIGATOR MODUL
-===============
-Das "Gehirn" der Navigation: Welche Straßen gehen von hier ab, und in welche
-Richtung liegen sie aus Sicht des Autos?
+NAVIGATOR MODULE
+================
+The "brain" of the navigation: which streets leave from here, and in which
+direction do they lie as seen from the car?
 
-WICHTIGE KONZEPTE:
-- edge:    Eine Fahrtrichtung einer Straße, beschrieben durch (von, nach, key)
-- heading: Blickrichtung in Grad (0° = Nord, 90° = Ost, 180° = Süd, 270° = West)
-- Exit:    Eine Ausfahrt an einer Kreuzung, relativ zur Blickrichtung
+KEY CONCEPTS:
+- edge:    One driving direction of a street, described by (from, to, key)
+- heading: Viewing direction in degrees (0° = north, 90° = east, 180° = south, 270° = west)
+- Exit:    An exit at a junction, relative to the heading
 
-ZWEI TYPISCHE FEHLER, DIE HIER VERMIEDEN WERDEN:
-1. Pro Richtung nur EINE Straße merken. An einer Kreuzung mit zwei Straßen
-   nach links würde die erste überschrieben und wäre nie befahrbar.
-   -> get_exits() liefert deshalb eine Liste mit ALLEN Ausfahrten.
-2. Den Winkel per Luftlinie zur nächsten Kreuzung messen. Eine kurvige Straße
-   kann nach links abgehen und trotzdem rechts enden.
-   -> Gemessen wird auf den ersten bzw. letzten Metern der echten Straße.
+TWO TYPICAL MISTAKES THAT ARE AVOIDED HERE:
+1. Remembering only ONE street per direction. At a junction with two streets
+   to the left, the first one would be overwritten and could never be driven.
+   -> That is why get_exits() returns a list of ALL exits.
+2. Measuring the angle as the crow flies to the next junction. A winding street
+   can leave to the left and still end up on the right.
+   -> The angle is measured on the first or last metres of the real street.
 """
 
 import random
@@ -24,16 +24,16 @@ from dataclasses import dataclass
 import config
 from geo import bearing, normalize_angle, point_along
 
-# So viele Meter der Straße zählen für ihre Richtung an der Kreuzung
+# This many metres of a street count towards its direction at the junction
 LOOK_DISTANCE_M = 15
 
 
 @dataclass(frozen=True)
 class Exit:
-    """Eine Ausfahrt an einer Kreuzung."""
-    edge: tuple        # (von, nach, key)
-    angle: float       # relativ zur Blickrichtung: negativ = links, positiv = rechts
-    direction: str     # 'left', 'straight', 'right' oder 'back'
+    """An exit at a junction."""
+    edge: tuple        # (from, to, key)
+    angle: float       # relative to the heading: negative = left, positive = right
+    direction: str     # 'left', 'straight', 'right' or 'back'
 
     @property
     def target(self):
@@ -41,31 +41,31 @@ class Exit:
 
 
 def departure_heading(data):
-    """Kompass-Richtung, in der eine Straße losgeht."""
+    """Compass direction in which a street starts."""
     coords = data["coords"]
     return bearing(*coords[0], *point_along(coords, LOOK_DISTANCE_M))
 
 
 def arrival_heading(data):
-    """Kompass-Richtung, in der man am Ende einer Straße ankommt."""
+    """Compass direction in which you arrive at the end of a street."""
     coords = data["coords"]
     return bearing(*point_along(coords[::-1], LOOK_DISTANCE_M), *coords[-1])
 
 
 def find_exits(graph, node, heading, arrived_by=None):
     """
-    Alle Ausfahrten einer Kreuzung, sortiert von ganz links nach ganz rechts.
+    All exits of a junction, sorted from far left to far right.
 
-    PARAMETER:
-        heading:    Blickrichtung beim Ankommen
-        arrived_by: Kante, über die wir gekommen sind (für das Erkennen der
-                    Wende). None = wir stehen noch am Startpunkt.
+    PARAMETERS:
+        heading:    heading on arrival
+        arrived_by: edge we arrived on (to recognise the U-turn).
+                    None = we are still at the starting point.
 
-    KLASSIFIZIERUNG:
-        back      die Straße, aus der wir kommen (= wenden)
-        straight  die Ausfahrt, die am wenigsten abknickt (höchstens 45°)
-        left      alles links davon
-        right     alles rechts davon
+    CLASSIFICATION:
+        back      the street we came from (= turn around)
+        straight  the exit that bends the least (45° at most)
+        left      everything to the left of it
+        right     everything to the right of it
     """
     came_from = graph.edges[arrived_by]["reverse"] if arrived_by else None
 
@@ -92,24 +92,24 @@ def find_exits(graph, node, heading, arrived_by=None):
 
 
 def is_dead_end(exits):
-    """Sackgasse: Man kann nur noch wenden."""
+    """Dead end: turning around is the only option."""
     return bool(exits) and all(exit_.direction == "back" for exit_ in exits)
 
 
 class Navigator:
-    """Merkt sich Position, Blickrichtung und die bisherige Fahrt."""
+    """Keeps track of position, heading and the drive so far."""
 
     def __init__(self, graph, start_node=None):
         self.graph = graph
         self.current_node = start_node if start_node is not None else random.choice(list(graph))
-        self.current_edge = None        # Straße, über die wir gekommen sind
-        self.heading = 0.0              # Blickrichtung in Grad
-        self.total_distance = 0.0       # gefahrene Meter
+        self.current_edge = None        # street we arrived on
+        self.heading = 0.0              # heading in degrees
+        self.total_distance = 0.0       # metres driven
         self.visited_nodes = [self.current_node]
-        self.path = []                  # alle gefahrenen Kanten
+        self.path = []                  # all edges driven
 
     def _get_node_coords(self, node):
-        """GPS-Koordinaten eines Knotens als (Breitengrad, Längengrad)."""
+        """GPS coordinates of a node as (latitude, longitude)."""
         data = self.graph.nodes[node]
         return data["y"], data["x"]
 
@@ -122,14 +122,14 @@ class Navigator:
         }
 
     def get_exits(self):
-        """ALLE Ausfahrten der aktuellen Kreuzung, von links nach rechts."""
+        """ALL exits of the current junction, from left to right."""
         return find_exits(self.graph, self.current_node, self.heading, self.current_edge)
 
     def get_available_directions(self):
         """
-        Kurzform für die Pfeiltasten: pro Richtung ein Zielknoten (oder None).
-        Gibt es mehrere Straßen in einer Richtung, zählt die deutlichste
-        (am nächsten an 90°). Die vollständige Liste liefert get_exits().
+        Short form for the arrow keys: one destination node per direction (or None).
+        If there are several streets in one direction, the clearest one counts
+        (closest to 90°). get_exits() returns the complete list.
         """
         return {name: exit_.target if exit_ else None
                 for name, exit_ in self._best_exits().items()}
@@ -144,7 +144,7 @@ class Navigator:
         }
 
     def move(self, direction):
-        """Fährt nach 'straight', 'left', 'right' oder 'back'. False = geht nicht."""
+        """Drives 'straight', 'left', 'right' or 'back'. False = not possible."""
         chosen = self._best_exits().get(direction)
         if chosen is None:
             return False
@@ -152,7 +152,7 @@ class Navigator:
         return True
 
     def drive(self, edge):
-        """Fährt eine bestimmte Kante entlang bis zur nächsten Kreuzung."""
+        """Drives along a specific edge to the next junction."""
         if edge[0] != self.current_node:
             raise ValueError(f"Kante {edge} beginnt nicht an Knoten {self.current_node}")
         data = self.graph.edges[edge]

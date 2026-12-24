@@ -1,4 +1,4 @@
-// Lädt die Stadt vom Python-Server und macht daraus Straßen, Höhen und einen Such-Index.
+// Loads the city from the Python server and turns it into streets, elevations and a search index.
 
 import { clamp } from './gl.js';
 
@@ -18,7 +18,7 @@ export async function api(path, body) {
   return answer;
 }
 
-/** Straßenbreite (halb, in Metern) und Rang: je höher, desto wichtiger. */
+/** Street width (half, in metres) and rank: the higher, the more important. */
 export const ROAD_STYLE = {
   motorway: [6.5, 4], motorway_link: [3.6, 3], trunk: [5.6, 4], trunk_link: [3.4, 3],
   primary: [4.6, 3], primary_link: [3.2, 2], secondary: [4.1, 2], secondary_link: [3.1, 2],
@@ -52,7 +52,7 @@ export class City {
     this.edges.forEach((edge, id) => {
       edge.id = id;
       [edge.half, edge.rank] = ROAD_STYLE[edge.road] || DEFAULT_STYLE;
-      // Beide Fahrtrichtungen teilen sich eine Straße: Die kleinere Nummer steht für beide
+      // Both driving directions share one street: the smaller number stands for both
       edge.street = edge.reverse >= 0 ? Math.min(id, edge.reverse) : id;
       if (!edge.coords.length) {
         const other = this.edges[edge.reverse].coords;
@@ -72,7 +72,7 @@ export class City {
     this.buildSearchIndex();
   }
 
-  /** Geländehöhe, exakt auf den Dreiecken des Geländemodells. x = Osten, y = Norden. */
+  /** Terrain elevation, exactly on the triangles of the terrain model. x = east, y = north. */
   height(x, y) {
     const { x0, y0, cell, rows, cols } = this.grid;
     const fx = clamp((x - x0) / cell, 0, cols - 1.001), fy = clamp((y - y0) / cell, 0, rows - 1.001);
@@ -82,7 +82,7 @@ export class City {
     return u + v <= 1 ? a + (b - a) * u + (d - a) * v : e + (d - e) * (1 - u) + (b - e) * (1 - v);
   }
 
-  /** Punkt auf einer Straße, `s` Meter nach ihrem Anfang. */
+  /** Point on a street, `s` metres after its start. */
   pointOn(edge, s) {
     const { at, coords } = edge;
     let lo = 0, hi = at.length - 2;
@@ -100,7 +100,7 @@ export class City {
     return best;
   }
 
-  /** Nächstgelegene Straße: { edge, s } */
+  /** Nearest street: { edge, s } */
   nearestRoad(x, y) {
     let best = { edge: this.streets[0], s: 0 }, bestDistance = Infinity;
     for (const edge of this.streets) {
@@ -146,5 +146,5 @@ export class City {
   }
 }
 
-/** „Mühlenstraße“ -> „muhlenstrasse“, damit auch „muhlenstr“ und „mühlenstr“ gefunden werden. */
+/** "Mühlenstraße" -> "muhlenstrasse", so that "muhlenstr" and "mühlenstr" are found as well. */
 const plain = (text) => text.toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
