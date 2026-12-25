@@ -15,7 +15,7 @@ answers the interface's questions as JSON:
     POST /api/route        find a route              {"start", "goal", "algorithm", "profile", "avoid"}
     POST /api/race         compare all algorithms    {"start", "goal", "profile", "avoid"}
     POST /api/reach        reachability              {"start", "avoid"}
-    POST /api/commands     command sequence          {"edge", "text"}
+    POST /api/commands     command sequence          {"edge", "text", "loopKm"}
 
 The browser refers to edges by their number (position in the list).
 "avoid" is a list of names from ROAD_GROUPS in road_filter.py.
@@ -31,7 +31,7 @@ from urllib.parse import urlsplit
 
 import config
 from city import height_profile, load_city
-from commands import CommandError, parse_commands, run_commands
+from commands import MAX_LOOP_KM, CommandError, parse_commands, run_commands
 from directions import describe_route
 from navigator import Navigator, arrival_heading, find_exits
 from pathfinding import ALGORITHMS, PROFILES, find_path, reachable
@@ -213,14 +213,17 @@ class World:
         if not isinstance(index, int) or not 0 <= index < len(self.edges):
             raise RequestError("Ungültige Straße.")
         commands = parse_commands(str(request.get("text", "")))
+        loop_km = request.get("loopKm")              # None = drive the sequence once
+        if loop_km is not None and (type(loop_km) not in (int, float) or not 0 < loop_km <= MAX_LOOP_KM):
+            raise RequestError(f"Die Schleife kann höchstens {MAX_LOOP_KM} km lang sein.")
 
         edge = self.edges[index]
         navigator = Navigator(self.city.graph, edge[0])
         navigator.drive(edge)
-        done, message = run_commands(navigator, commands)
+        run = run_commands(navigator, commands, loop_km and loop_km * 1000)
         path = navigator.path[1:]
         return {"path": [self.edge_index[e] for e in path], "commands": commands,
-                "done": done, "message": message,
+                "done": run.done, "skipped": run.skipped, "message": run.message,
                 "meters": round(sum(self.city.graph.edges[e]["length"] for e in path))}
 
 

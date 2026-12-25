@@ -363,7 +363,7 @@ function driveRoute() {
 
 function finishDrive() {
   const name = drive.edge.name;
-  toast(app.goal !== null && app.tab !== 'commands' ? `Ziel erreicht${name ? `: ${name}` : ''}` : 'Alle Kommandos abgefahren');
+  toast(app.goal !== null && app.tab !== 'commands' ? `Ziel erreicht${name ? `: ${name}` : ''}` : 'Ansage abgefahren');
   if (app.tab !== 'commands') app.goal = null;
   if (app.goal === null) $('goal').value = '';
   $('route-result').hidden = true;
@@ -492,8 +492,9 @@ function runCommands(event) {
   event.preventDefault();
   ask(event.target.querySelector('button'), async () => {
     setText($('command-note'), '');
-    const answer = await api('commands', { edge: drive.edge.id, text: $('command-text').value });
-    setText($('command-note'), answer.message || `${answer.done === 1 ? '1 Kommando' : `${answer.done} Kommandos`}, ${distanceText(answer.meters)} Strecke.`);
+    const answer = await api('commands', { edge: drive.edge.id, text: $('command-text').value, loopKm: $('loop').checked ? +$('loop-range').value : null });
+    const skipped = answer.skipped === 1 ? ' 1 Abzweigung in eine Sackgasse ausgelassen.' : answer.skipped ? ` ${answer.skipped} Abzweigungen in Sackgassen ausgelassen.` : '';
+    setText($('command-note'), (answer.message || `${answer.done === 1 ? '1 Kommando' : `${answer.done} Kommandos`}, ${distanceText(answer.meters)} Strecke.`) + skipped);
     if (!answer.path.length) return;
     app.goal = null;
     app.reach = app.wave = null;
@@ -630,6 +631,8 @@ function listen() {
   $('reach-time').oninput = updateReach;
   $('avoid').onchange = () => { if (app.tab === 'reach') startReach(); };
   $('command-form').onsubmit = runCommands;
+  $('loop').onchange = () => { $('loop-length').hidden = !$('loop').checked; };
+  $('loop-range').oninput = () => setText($('loop-km'), `${$('loop-range').value} km`);
   $('page-commands').querySelector('.keys').onclick = (event) => {
     const word = event.target.dataset.word, field = $('command-text');
     if (word) field.value = field.value.trim() ? `${field.value.replace(/[\s,]+$/, '')}, ${word}` : word;

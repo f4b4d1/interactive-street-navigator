@@ -31,7 +31,7 @@ You need Python 3.10+ and a browser with WebGL2. The interface is in German.
 | **Race** (Duell) | Dijkstra, A*, bidirectional search and greedy look for the same route at the same time. |
 | **Reachability** (Reichweite) | Which streets can you reach in 1 to 30 minutes? |
 | **Avoid** (Vermeiden) | Leave out motorways and expressways or living streets in routes, races and reachability. If there is no way around, the app uses as little of them as possible and says so. |
-| **Commands** (Ansage) | "links, rechts, 2x geradeaus" (left, right, 2x straight): the car follows your commands and turns around in dead ends. |
+| **Commands** (Ansage) | "links, rechts, 2x geradeaus" (left, right, 2x straight): the car follows your commands and leaves out dead ends. On request it repeats them in a loop, up to 30 km. |
 | **Explore** (Entdecken) | The car explores unknown streets. Your progress is saved. |
 
 ![Four algorithms compared](docs/duell.jpg)
@@ -93,7 +93,7 @@ The tests compare the three exact methods with `networkx` on random street netwo
 - [x] Phase 1: Load and show the map
 - [x] Phase 2: Keyboard navigation
 - [x] Phase 3: Command sequences
-- [x] Phase 4: Detect dead ends and turn around
+- [x] Phase 4: Detect dead ends, leave them out or turn around
 - [x] Phase 5: Filter street types (avoid motorways, forest tracks)
 - [x] Phase 6: Pathfinding with Dijkstra, A* and others
 

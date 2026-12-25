@@ -16,7 +16,7 @@ from commands import CommandError, parse_commands, run_commands  # noqa: E402
 from directions import describe_route  # noqa: E402
 from geo import bearing, line_length, normalize_angle  # noqa: E402
 from map_loader import _find_reverse, _parse_speed  # noqa: E402
-from navigator import Navigator, find_exits  # noqa: E402
+from navigator import Navigator, find_dead_ends, find_exits  # noqa: E402
 from pathfinding import ALGORITHMS, edge_cost, find_path, reachable  # noqa: E402
 from road_filter import blocked_edges, groups_in  # noqa: E402
 
@@ -121,25 +121,75 @@ class CommandTest(unittest.TestCase):
         graph = build(nodes, [("A", "B"), ("B", "C"), ("C", "D"), ("B", "R"), ("C", "L")])
         nav = Navigator(graph, "A")
         nav.drive(("A", "B", 0))
-        self.assertEqual(run_commands(nav, ["left"]), (1, None))
+        run = run_commands(nav, ["left"])
+        self.assertEqual((run.done, run.message), (1, None))
         self.assertEqual(nav.current_node, "L")
 
     def test_dead_end_turns_around(self):
+        """Without any circuit in the network, dead ends cannot be left out."""
         nodes = {"A": (0, 0), "B": (0, 100), "END": (0, 200), "R": (100, 100)}
         graph = build(nodes, [("A", "B"), ("B", "END"), ("B", "R")])
         nav = Navigator(graph, "A")
         nav.drive(("A", "B", 0))
-        done, message = run_commands(nav, ["straight", "left"])
-        self.assertEqual((done, message), (2, None))
+        run = run_commands(nav, ["straight", "left"])
+        self.assertEqual((run.done, run.message), (2, None))
         self.assertEqual(nav.visited_nodes, ["A", "B", "END", "B", "R"])
 
     def test_reports_impossible_command(self):
         nodes = {"A": (0, 0), "B": (0, 100), "L": (-100, 100), "R": (100, 100)}
         nav = Navigator(build(nodes, [("A", "B"), ("B", "L"), ("B", "R")]), "A")
         nav.drive(("A", "B", 0))
-        done, message = run_commands(nav, ["straight"])
-        self.assertEqual(done, 0)
-        self.assertIn("geradeaus", message)
+        run = run_commands(nav, ["straight"])
+        self.assertEqual(run.done, 0)
+        self.assertIn("geradeaus", run.message)
+
+
+class DeadEndTest(unittest.TestCase):
+    """
+    A block A - B - C - D. From B, a street leads left to X, which only
+    branches into the dead ends Y and Z.
+    """
+    NODES = {"A": (0, 0), "B": (0, 100), "C": (0, 200), "D": (100, 200), "E": (100, 0),
+             "X": (-100, 100), "Y": (-200, 100), "Z": (-100, 0), "W": (-100, 200), "V": (-100, 300)}
+
+    def setUp(self):
+        self.graph = build(self.NODES, [
+            ("A", "B"), ("B", "C"), ("C", "D"), ("D", "E"), ("E", "A"),
+            ("B", "X"), ("X", "Y"), ("X", "Z"),
+            ("C", "W", {"oneway": True}), ("W", "V", {"oneway": True}), ("V", "D", {"oneway": True})])
+
+    def drive(self, u, v, commands, loop=None):
+        nav = Navigator(self.graph, u)
+        nav.drive((u, v, 0))
+        return nav, run_commands(nav, commands, loop)
+
+    def test_find_dead_ends(self):
+        self.assertEqual(find_dead_ends(self.graph), {("B", "X", 0), ("X", "Y", 0), ("X", "Z", 0)})
+
+    def test_turn_into_dead_end_is_left_out(self):
+        nav, run = self.drive("A", "B", ["left"])
+        self.assertEqual(nav.visited_nodes, ["A", "B", "C", "W"])
+        self.assertEqual((run.done, run.skipped, run.message), (1, 1, None))
+
+    def test_dead_end_street_still_counts_as_junction(self):
+        nav, _ = self.drive("A", "B", ["straight"])
+        self.assertEqual(nav.current_node, "C")
+
+    def test_starting_inside_a_dead_end(self):
+        nav, run = self.drive("B", "X", ["right"])
+        self.assertEqual(nav.visited_nodes, ["B", "X", "B", "A"])
+        self.assertIsNone(run.message)
+
+    def test_loop_stops_at_the_distance(self):
+        for commands in (["right"], ["left"], ["straight"], ["back"], ["left", "right", "straight"]):
+            with self.subTest(commands):
+                nav, run = self.drive("A", "B", commands, 5000)
+                driven = nav.total_distance - 100
+                self.assertIsNone(run.message)
+                self.assertTrue(5000 <= driven < 5000 + 200)
+                self.assertGreater(run.done, len(commands))
+                for before, after in zip(nav.path, nav.path[1:]):
+                    self.assertEqual(before[1], after[0])
 
 
 class PathfindingTest(unittest.TestCase):

@@ -46,9 +46,9 @@
       </div>
       <fieldset id="avoid" hidden>
         <legend>Vermeiden</legend>
-        <label hidden><input type="checkbox" value="motorways">Autobahnen und Schnellstraßen</label>
-        <label hidden><input type="checkbox" value="calm">Spielstraßen</label>
-        <label hidden><input type="checkbox" value="tracks">Feld- und Waldwege</label>
+        <label class="check" hidden><input type="checkbox" value="motorways">Autobahnen und Schnellstraßen</label>
+        <label class="check" hidden><input type="checkbox" value="calm">Spielstraßen</label>
+        <label class="check" hidden><input type="checkbox" value="tracks">Feld- und Waldwege</label>
       </fieldset>
 
       <section role="tabpanel" id="page-route" aria-labelledby="tab-route">
@@ -92,7 +92,7 @@
       </section>
 
       <section role="tabpanel" id="page-commands" aria-labelledby="tab-commands" hidden>
-        <p>Sag dem Auto wie ein Beifahrer, wo es abbiegen soll. In Sackgassen wendet es von selbst.</p>
+        <p>Sag dem Auto wie ein Beifahrer, wo es abbiegen soll. Sackgassen lässt es aus.</p>
         <div class="keys" aria-label="Kommando anhängen">
           <button data-word="links" aria-label="links">←</button><button data-word="geradeaus" aria-label="geradeaus">↑</button>
           <button data-word="rechts" aria-label="rechts">→</button><button data-word="wenden" aria-label="wenden">↶</button>
@@ -100,6 +100,9 @@
         <form id="command-form">
           <label for="command-text">Kommandos</label>
           <input id="command-text" placeholder="links, rechts, 2x geradeaus" autocomplete="off">
+          <label class="check"><input type="checkbox" id="loop">In Schleife wiederholen</label>
+          <label class="slider" id="loop-length" hidden><span>Strecke</span><output id="loop-km">5 km</output>
+            <input type="range" id="loop-range" min="1" max="30" step="1" value="5"></label>
           <button class="primary wide">Abfahren</button>
         </form>
         <p id="command-note" class="note" aria-live="polite"></p>

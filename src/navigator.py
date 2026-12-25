@@ -91,9 +91,37 @@ def find_exits(graph, node, heading, arrived_by=None):
     return exits
 
 
-def is_dead_end(exits):
-    """Dead end: turning around is the only option."""
-    return bool(exits) and all(exit_.direction == "back" for exit_ in exits)
+def best_exit(exits, direction):
+    """The clearest exit in a direction ('left' = closest to 90°), or None."""
+    ideal = {"straight": 0, "left": -90, "right": 90, "back": 180}[direction]
+    return min((e for e in exits if e.direction == direction),
+               key=lambda e: abs(normalize_angle(e.angle - ideal)), default=None)
+
+
+def find_dead_ends(graph):
+    """
+    All edges that lead into a dead end: whoever takes them can only come back
+    the same way. This includes streets that merely branch into dead ends.
+
+    HOW IT WORKS:
+        Count for every edge how many ways lead onwards. An edge with none is a
+        dead end - and is then no way onwards for the edges before it either.
+    """
+    onwards = {edge: sum(other != graph.edges[edge]["reverse"]
+                         for other in graph.out_edges(edge[1], keys=True))
+               for edge in graph.edges(keys=True)}
+    queue = [edge for edge, count in onwards.items() if count == 0]
+    dead = set(queue)
+    while queue:
+        edge = queue.pop()
+        for before in graph.in_edges(edge[0], keys=True):
+            if before in dead or graph.edges[before]["reverse"] == edge:
+                continue
+            onwards[before] -= 1
+            if onwards[before] == 0:
+                dead.add(before)
+                queue.append(before)
+    return dead
 
 
 class Navigator:
@@ -135,13 +163,8 @@ class Navigator:
                 for name, exit_ in self._best_exits().items()}
 
     def _best_exits(self):
-        ideal = {"straight": 0, "left": -90, "right": 90, "back": 180}
         exits = self.get_exits()
-        return {
-            name: min((e for e in exits if e.direction == name),
-                      key=lambda e: abs(normalize_angle(e.angle - ideal[name])), default=None)
-            for name in ideal
-        }
+        return {name: best_exit(exits, name) for name in ("straight", "left", "right", "back")}
 
     def move(self, direction):
         """Drives 'straight', 'left', 'right' or 'back'. False = not possible."""
